@@ -23,7 +23,7 @@ make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только перемате�
 
 Сейчас `vpsqa_enabled_apps: [vlooper]`: первым и единственным приложением поднимается
 `vlooper` (плюс `vlooper-egress`). Остальные боты временно выключены; их секреты можно
-не заполнять. Для деплоя нужен опубликованный образ `ghcr.io/ai-warevo/vlooper:2.0.0`
+не заполнять. Для деплоя нужен опубликованный образ `ghcr.io/ai-warevo/vlooper:2.0.1`
 из репозитория `vlooper` (workflow `on_wfd__release`, пакет public).
 
 `make deploy` сам материализует `.env`/`configs/`, клонирует репозиторий в `/opt/vpsqa` и

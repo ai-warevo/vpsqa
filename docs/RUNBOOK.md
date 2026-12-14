@@ -109,17 +109,17 @@ ansible-vault view ansible/group_vars/all/vault.yml   # спросит паро�
 
 ### Сначала опубликуй образ vlooper
 
-Сервис `vlooper` тянет `ghcr.io/ai-warevo/vlooper:${VLOOPER_VERSION}` (сейчас `2.0.0`).
+Сервис `vlooper` тянет `ghcr.io/ai-warevo/vlooper:${VLOOPER_VERSION}` (сейчас `2.0.1`).
 Это отдельный репозиторий `vlooper`, не `vpsqa`:
 
 1. На `origin/main` репозитория `vlooper` должен быть `VERSION` и workflow
    `on_wfd__release`.
 2. Запусти в GitHub Actions `on_wfd__release` из ветки `main`; workflow соберёт образ,
-   прогонит smoke и запушит `2.0.0` и `latest`.
+   прогонит smoke и запушит `2.0.1` и `latest`.
 3. Сделай пакет `ghcr.io/ai-warevo/vlooper` публичным в Package settings. Без этого
    VPS не сможет его скачать без логина.
 4. Проверь pull на control-машине (можно без `docker login ghcr.io`):
-   `docker run --rm --entrypoint sh ghcr.io/ai-warevo/vlooper:2.0.0 -c 'opencode --version && python -c "import vlooper"'`.
+   `docker run --rm --entrypoint sh ghcr.io/ai-warevo/vlooper:2.0.1 -c 'opencode --version && python -c "import vlooper"'`.
 
 Пока пакет не опубликован, `docker compose up` упадёт на `pull access denied` — это не
 ошибка vpsqa.
@@ -216,7 +216,7 @@ ssh vpsqa 'curl -fsSL https://raw.githubusercontent.com/ai-vibeqodez/vlooper/spi
   до её выполнения шаг не отмечен `[x]`.
 - 1.5 в локальной версии поднимает только `vlooper` + `vlooper-egress` плюс инфраструктуру:
   `vpsqa_enabled_apps: [vlooper]`, остальные боты временно выключены. Для запуска нужен
-  опубликованный образ `ghcr.io/ai-warevo/vlooper:2.0.0` (release workflow в репозитории
+  опубликованный образ `ghcr.io/ai-warevo/vlooper:2.0.1` (release workflow в репозитории
   `vlooper`, пакет public).
 - Дальше — live 1.4/1.5, затем остальные боты, бэкапы и мониторинг по PLAN.md.
 

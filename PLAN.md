@@ -20,7 +20,7 @@
 - ~~0.4. restic→S3~~ — снято решением владельца 2026-12-14: offsite-бэкапы не делаем.
 - [ ] **0.5. vlooper: V1 (релиз в GHCR).**
   *Файлы:* в репо vlooper — release-воркфлоу по образцу notekeeper (`VERSION`, образ `ghcr.io/ai-warevo/vlooper:{<ver>,latest}`), пакет **public** после первого пуша.
-  *Сделано локально:* `VERSION` = `2.0.0`, `.github/workflows/on_wfd__release.yml` (сборка, smoke, push только после smoke). Осталось: push в `main`, ручной запуск workflow, сделать пакет public.
+  *Сделано локально:* `VERSION` = `2.0.1`, `.github/workflows/on_wfd__release.yml` (сборка, smoke, push только после smoke). 2.0.0 опубликован без `aiogram[proxy]`, поэтому Telegram-клиент падал на старте; 2.0.1 добавляет extra и регрессионный тест. Осталось: push в `main`, ручной запуск workflow, проверить, что пакет public.
   *Проверка:* анонимный `curl` manifest `ghcr.io/ai-warevo/vlooper:latest` = 200; `docker run --rm --entrypoint sh ghcr.io/ai-warevo/vlooper:<ver> -c 'opencode --version && python -c "import vlooper; import vlooper.__main__"'` отвечает.
 
 ---
