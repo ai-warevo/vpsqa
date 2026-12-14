@@ -1,0 +1,18 @@
+---
+# Bind-mounted configs are read when a process starts. `docker compose up -d` does not
+# recreate a service because a mounted file changed, so a full deploy must restart the
+# service after the compose role has the stack up. `make secrets` (files role alone) keeps
+# its no-restart contract.
+- name: Restart vlooper-egress
+  ansible.builtin.command:
+    cmd: docker compose restart vlooper-egress
+    chdir: /opt/vpsqa
+  changed_when: true
+  when: "'compose' in ansible_play_role_names"
+
+- name: Restart vlooper
+  ansible.builtin.command:
+    cmd: docker compose restart vlooper
+    chdir: /opt/vpsqa
+  changed_when: true
+  when: "'compose' in ansible_play_role_names"

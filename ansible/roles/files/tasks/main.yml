@@ -242,6 +242,7 @@
     owner: root
     group: root
     mode: "0644"
+  notify: Restart vlooper
 
 - name: Vlooper-egress squid allowlist
   ansible.builtin.copy:
@@ -250,3 +251,4 @@
     owner: root
     group: root
     mode: "0644"
+  notify: Restart vlooper-egress
