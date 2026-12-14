@@ -1,0 +1,27 @@
+---
+# Только ssh. 9999 (tg-ws-proxy) откроется на шаге 2.4 вместе с сервисом.
+# Docker публикует порты в обход ufw — это закроется в DOCKER-USER, когда появятся публикуемые порты.
+- name: install ufw
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: allow ssh
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+
+- name: deny incoming by default
+  community.general.ufw:
+    default: deny
+    direction: incoming
+
+- name: allow outgoing by default
+  community.general.ufw:
+    default: allow
+    direction: outgoing
+
+- name: enable ufw
+  community.general.ufw:
+    state: enabled

@@ -1,0 +1,71 @@
+---
+- name: keyrings dir
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: docker gpg key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+    force: false
+
+- name: docker apt repo
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/docker.list
+    mode: "0644"
+    content: >
+      deb [arch={{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}
+      signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu
+      {{ ansible_distribution_release }} stable
+  register: docker_repo
+
+- name: apt cache after repo change
+  ansible.builtin.apt:
+    update_cache: true
+  when: docker_repo is changed
+
+- name: docker packages
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+
+- name: daemon.json (log rotation, иначе логи съедят диск)
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    mode: "0644"
+    content: |
+      {
+        "log-driver": "json-file",
+        "log-opts": { "max-size": "10m", "max-file": "3" }
+      }
+  notify: restart docker
+
+- name: docker service
+  ansible.builtin.systemd:
+    name: docker
+    enabled: true
+    state: started
+
+- name: verify hello-world
+  ansible.builtin.command: docker run --rm hello-world
+  changed_when: false
+  register: hello
+
+- name: verify compose
+  ansible.builtin.command: docker compose version
+  changed_when: false
+  register: compose
+
+- name: docker versions
+  ansible.builtin.debug:
+    msg:
+      - "{{ compose.stdout }}"
+      - "{{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_release'] }}"

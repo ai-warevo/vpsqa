@@ -11,3 +11,6 @@ ansible/inventory.ini
 .venv/
 __pycache__/
 *.pyc
+
+# ansible runtime
+.ansible/
