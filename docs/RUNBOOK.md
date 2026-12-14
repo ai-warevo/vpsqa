@@ -18,7 +18,7 @@
 | 5 | Повторный прогон: `changed=0` | готово 2026-12-14 (`ok=25 changed=0 skipped=4 failed=0`) |
 | 6 | Проверка хоста по контракту | готово 2026-12-14 (compose v5.8.1, cgroup=2, swap 4.5 GiB, ufw только 22/tcp) |
 | 7 | Секреты в vault + материализация | готово 2026-12-14 (`deepseek_api_key` 0600 root; `vault.yml` только локально, вне git) |
-| 8 | Phase 0 spike OpenCode (vlooper) | скрипт готов, ждёт запуска |
+| 8 | Phase 0 spike OpenCode (vlooper) | готово 2026-12-14 (V2 2.5.1 подтверждён; результат — vlooper `docs/OPENCODE-SPIKE.md`) |
 
 ## Шаг 1. SSH-доступ с рабочей машины (один раз)
 
@@ -145,7 +145,7 @@ ssh vpsqa 'curl -fsSL https://raw.githubusercontent.com/ai-vibeqodez/vlooper/spi
 - 1.2 compose (`postgres` + `docker-socket-proxy`) и Makefile-цели `deploy/up/down/logs`.
 - 1.3 инициализация БД (4 роли, 4 базы).
 - 1.4 остаток: клон репо на хост через deploy key, cron, бэкапы, fail2ban.
-- Phase 0 vlooper → закрыть документом и правкой SPEC §6, затем Фазы 1+ vlooper.
+- Phase 0 vlooper закрыт (2026-12-14): результат в vlooper `docs/OPENCODE-SPIKE.md`, SPEC §6 поправлен (PR #33). Дальше — Фазы 1+ vlooper.
 
 ## Если что-то упало
 
