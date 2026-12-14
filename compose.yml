@@ -1,0 +1,88 @@
+# vpsqa stack. Phase 1.2: postgres + docker-socket-proxy; the rest is added by
+# later PLAN steps. Networks and service contracts: SPEC §2, §4, §5.
+# No published ports here: the only published port in the stack is tg-ws-proxy
+# 9999/tcp (SPEC §3).
+name: vpsqa
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      SMLQ_DB_PASSWORD: ${SMLQ_DB_PASSWORD:?SMLQ_DB_PASSWORD is required}
+      NOTEKEEPER_DB_PASSWORD: ${NOTEKEEPER_DB_PASSWORD:?NOTEKEEPER_DB_PASSWORD is required}
+      VPSQA_DB_PASSWORD: ${VPSQA_DB_PASSWORD:?VPSQA_DB_PASSWORD is required}
+      VLOOPER_DB_PASSWORD: ${VLOOPER_DB_PASSWORD:?VLOOPER_DB_PASSWORD is required}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - vpsqa_net
+      - vlooper_net
+    healthcheck:
+      # TCP, not the default socket: the initdb temporary server listens only on
+      # the socket, so this reports ready only after initialization has finished.
+      test: ["CMD-SHELL", "pg_isready -U postgres -h 127.0.0.1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    mem_limit: 768m
+
+  docker-socket-proxy:
+    # Upstream PR #186 build: the released lts image lets CONTAINERS=1 reach
+    # /containers/{id}/exec, while its own env flags cannot deny it. The PR adds
+    # the granular ALLOW_* gates required by SPEC §5. Pinned by digest; drop the
+    # -pr-186 tag once the hardening is merged into a release.
+    image: tecnativa/docker-socket-proxy:lts-pr-186@sha256:f2d15c33dd59bf3800f0ad169b83a91a8e61f9d6da8018408346ceb68d2efc1d
+    restart: unless-stopped
+    environment:
+      # SPEC §5 allowlist. PING, VERSION and EVENTS are enabled by the image by
+      # default; EVENTS is not on the allowlist, so it is turned off explicitly.
+      POST: 1
+      PING: 1
+      VERSION: 1
+      INFO: 1
+      CONTAINERS: 1
+      IMAGES: 1
+      NETWORKS: 1
+      VOLUMES: 1
+      # CONTAINERS alone does not allow start/stop in this image.
+      ALLOW_START: 1
+      ALLOW_STOP: 1
+      ALLOW_LOGS: 1
+      # Compose removes a container when it recreates a service (deploy/rollback).
+      DELETE: 1
+      # Sensitive container sub-endpoints stay off even though CONTAINERS is on.
+      ALLOW_EXEC: 0
+      ALLOW_KILL: 0
+      ALLOW_ATTACH: 0
+      ALLOW_ARCHIVE: 0
+      ALLOW_EXPORT: 0
+      EVENTS: 0
+      EXEC: 0
+      BUILD: 0
+      SWARM: 0
+      SECRETS: 0
+      CONFIGS: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - vpsqa_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2375/_ping || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    mem_limit: 64m
+
+volumes:
+  pg_data:
+
+networks:
+  vpsqa_net:
+  vlooper_net:
+    internal: true
+  egress_net:
+  tgws_net:

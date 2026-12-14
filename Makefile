@@ -6,18 +6,26 @@ HOST ?=
 KEY ?=
 ASK ?=
 ARGS ?=
+COMPOSE ?= docker compose
+ENV_FILE ?= .env
 
 # HOME может быть не-writable (контейнер); ansible-core 2.19+ пишет в ANSIBLE_HOME
 export ANSIBLE_HOME ?= $(CURDIR)/.ansible
 export ANSIBLE_LOCAL_TEMP ?= /tmp/ansible-tmp
 
-.PHONY: help setup deps inventory syntax provision secrets vault-new vault-edit vault-view
+.PHONY: help setup deps inventory syntax provision secrets vault-new vault-edit vault-view \
+	deploy up down ps logs pull backup restore check
 
 help:
 	@echo "make setup                     один раз: поставить ansible-core и коллекции"
 	@echo "make provision HOST=vpsqa      привести хост к состоянию из ansible/site.yml"
+	@echo "make deploy HOST=vpsqa         алиас provision: хост + compose"
 	@echo "make secrets HOST=vpsqa ARGS=--ask-vault-pass   материализовать секреты из vault"
 	@echo "make vault-new | vault-edit | vault-view        локальный vault.yml (вне git): создать/править/посмотреть"
+	@echo "make up | down | ps | logs     локальный docker compose (ENV_FILE, ARGS для logs)"
+	@echo "make pull                      обновить образы compose"
+	@echo "make backup | restore          бэкап/восстановление (появятся в Фазе 4)"
+	@echo "make check                     compose config + контракт .env.example + syntax"
 	@echo "make syntax                    проверка синтаксиса плейбуков"
 	@echo "ASK=-k                         если ssh просит пароль вместо ключа"
 
@@ -37,6 +45,36 @@ syntax:
 
 provision: inventory
 	cd ansible && $(ANSIBLE) site.yml $(ASK) $(ARGS)
+
+deploy: provision
+
+up:
+	$(COMPOSE) --env-file $(ENV_FILE) up -d
+
+down:
+	$(COMPOSE) --env-file $(ENV_FILE) down
+
+ps:
+	$(COMPOSE) --env-file $(ENV_FILE) ps
+
+logs:
+	$(COMPOSE) --env-file $(ENV_FILE) logs $(ARGS)
+
+pull:
+	$(COMPOSE) --env-file $(ENV_FILE) pull
+
+backup:
+	@test -x backup/backup.sh || { echo "backup/backup.sh ещё не добавлен (PLAN 4.1)"; exit 1; }
+	./backup/backup.sh
+
+restore:
+	@test -x backup/restore.sh || { echo "backup/restore.sh ещё не добавлен (PLAN 4.2)"; exit 1; }
+	./backup/restore.sh
+
+check:
+	$(COMPOSE) --env-file .env.example config -q
+	./scripts/check-env-example.sh
+	$(MAKE) --no-print-directory syntax
 
 secrets: inventory
 	cd ansible && $(ANSIBLE) secrets.yml $(ASK) $(ARGS)

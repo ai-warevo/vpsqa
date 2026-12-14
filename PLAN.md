@@ -1,7 +1,7 @@
 # PLAN.md — `vpsqa`: как идём до прода (пошагово)
 
 > Контракт результата — [SPEC.md](SPEC.md) («что»). Этот файл — порядок работ («как»).
-> Выполненный шаг помечается `[x]`. Текущее состояние репо: только `PLAN.md` + `SPEC.md`, кода нет.
+> Выполненный шаг помечается `[x]`. Текущее состояние — по чекбоксам ниже.
 > Нумерация ссылок на задачи соседних репо (S1–S5, N1–N8, V1–V2) — по SPEC.md §13.
 > `vlooper` — отдельный репозиторий со своим контрактом; здесь только его деплой
 > (`SPEC.md` §2–4, §9) и зависимости (V1–V2 в §13).
@@ -26,14 +26,17 @@
 
 ## Фаза 1 — каркас репо, хост-инфраструктура, БД
 
-- [ ] **1.1. Скелет репо.**
+- [x] **1.1. Скелет репо.**
   *Файлы:* `README.md`, `AGENTS.md` (правила по образцу соседних репо), `.gitignore` (`.env`, `configs/`, `secrets/`, `backups/`, `vault/`, `ansible/inventory.ini`, `*.vault-pass`), `.env.example` (полный контракт — SPEC §8, плейсхолдеры).
   *Зависит от:* —.
   *Проверка:* `git status` не показывает секреты-кандидаты; состав ключей `.env.example` == SPEC §8 (сверка глазами/скриптом в `make check`).
-- [ ] **1.2. Базовый compose + Makefile.**
+  *Сделано 2026-12-14:* `.env.example` на 26 ключей SPEC §8; `scripts/check-env-example.sh` сверяет состав и вызывается из `make check`.
+- [x] **1.2. Базовый compose + Makefile.**
   *Файлы:* `compose.yml` (пока 2 сервиса: `postgres`, `docker-socket-proxy`; сети `vpsqa_net`, `vlooper_net` (`internal: true`), `egress_net` (bridge), `tgws_net`; `name: vpsqa`; **без** `ports:`), `Makefile` (цели: `deploy up down ps logs pull backup restore check` — все сразу, скрипты подтянутся в следующих шагах).
   *Зависит от:* 1.1.
   *Проверка:* `make check` → `docker compose config -q` ок; локальный `docker compose up -d` поднимает оба; из сети `vpsqa_net` `curl http://docker-socket-proxy:2375/_ping` = OK, а `POST /containers/{id}/exec` = 403 (deny-by-default работает); в `vlooper_net` нет выхода наружу.
+  *Сделано 2026-12-14:* compose с digest-пинами и 4 сетями, без `ports:`; Makefile-цели `deploy up down ps logs pull backup restore check` и `ENV_FILE`; `backup`/`restore` пока завершаются понятной ошибкой до Фазы 4. Локально: оба контейнера healthy; `_ping` и `/containers/json` = 200; `POST .../exec`, `archive`, `export`, `kill` = 403; `logs` = 200; `start`/`DELETE` проходят до Docker (404 на несуществующем id); `pg_isready` из обеих сетей; из `vlooper_net` наружу не пускает; `make check` зелёный.
+  *Отклонение:* релизный `tecnativa/docker-socket-proxy:lts` при `CONTAINERS=1` пропускает `/containers/{id}/exec` и `/archive`, его env-флаги это не закрывают. Образ закреплён на digest сборки upstream PR #186 (`lts-pr-186`) с гранулярными `ALLOW_*`; открыты `ALLOW_LOGS=1` и `DELETE=1` (нужен Compose при пересоздании сервиса). Вернуть релизный тег после мержа PR.
 - [ ] **1.3. Инициализация БД.**
   *Файлы:* `db/init/01-roles.sh` (4 роли, пароли из env), `db/init/02-databases.sh` (4 БД, `CREATE EXTENSION vector` в `smlq_db` и `notekeeper_db`) — см. SPEC §7.
   *Зависит от:* 1.2.
