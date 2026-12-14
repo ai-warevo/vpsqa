@@ -73,3 +73,6 @@ deepseek_api_key: "CHANGE_ME"
 # OpenAI-compatible gateway (сейчас tokenplan.su). Нужен, когда модели vlooper
 # используют provider id gateway (MODEL_DEFAULT=gateway/...).
 vlooper_model_api_key: "CHANGE_ME"
+# Z.AI GLM Coding Plan (zai-coding-plan/glm-5.4). Нужен, когда модели vlooper
+# используют provider id zai-coding-plan.
+vlooper_zhipu_api_key: "CHANGE_ME"

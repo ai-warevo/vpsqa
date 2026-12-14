@@ -72,8 +72,8 @@
 
 `postgres` (для `vlooper_db`), `aw_devops_bot` и `prometheus` дополнительно подключены к
 `vlooper_net` (БД, health и scrape); сам `vlooper` в `vpsqa_net` не входит и наружу
-выходит только через `vlooper-egress` — в allowlist также `api.telegram.org` и хост
-выбранного OpenAI-совместимого провайдера моделей (сейчас `tokenplan.su`).
+выходит только через `vlooper-egress` — в allowlist также `api.telegram.org`,
+`api.z.ai` и хост выбранного OpenAI-совместимого провайдера моделей (сейчас `tokenplan.su`).
 
 ## 3. Инвентарь портов
 
@@ -176,9 +176,9 @@ CREATE TABLE backups (
 |---|---|---|
 | `/opt/vpsqa/.env` (0600) | compose, aw_devops_bot, backup.sh | инфра + notekeeper + бот + прокси (таблица ниже); vlooper — только версия и пароль БД |
 | `/opt/vpsqa/configs/smlq/config.json` (0600) | только smlq_sfw | все секреты smlq в его формате: `telegram.api_id/api_hash/tdlib_db_key/husband_user_id`, `telegram.proxy=""`, `llm.endpoint/api_key/model`, `embedding_*`, `storage.dsn`, `metrics_bind=0.0.0.0:9090` |
-| `/opt/vpsqa/configs/vlooper/env` (0600) | только vlooper (compose `env_file`) | `TG_BOT_TOKEN`, `TG_ALLOWED_USER_IDS`, `TG_CHAT_ID`, `GH_TOKEN_ENGINEER`, `GH_TOKEN_REVIEWER`, `DEEPSEEK_API_KEY`, `MODEL_API_KEY`, `MODEL_BASE_URL`, `MODEL_DEFAULT`/`MODEL_ESCALATED`, `DB_DSN` (пароль = `VLOOPER_DB_PASSWORD`), `HTTP_PROXY`/`HTTPS_PROXY=http://vlooper-egress:3128`, `ORG/BOT_LOGIN/REVIEWER_LOGIN`, `TZ` |
+| `/opt/vpsqa/configs/vlooper/env` (0600) | только vlooper (compose `env_file`) | `TG_BOT_TOKEN`, `TG_ALLOWED_USER_IDS`, `TG_CHAT_ID`, `GH_TOKEN_ENGINEER`, `GH_TOKEN_REVIEWER`, `DEEPSEEK_API_KEY`, `MODEL_API_KEY`, `MODEL_BASE_URL`, `ZHIPU_API_KEY`, `MODEL_DEFAULT`/`MODEL_ESCALATED`, `DB_DSN` (пароль = `VLOOPER_DB_PASSWORD`), `HTTP_PROXY`/`HTTPS_PROXY=http://vlooper-egress:3128`, `ORG/BOT_LOGIN/REVIEWER_LOGIN`, `TZ` |
 
-**Почему секреты vlooper отдельно:** `.env` читают compose, `aw_devops_bot` и `backup.sh`. GitHub-PAT (запись в форк, создание PR) и ключи модели (`DEEPSEEK_API_KEY`, `MODEL_API_KEY`) в этот файл не кладутся, чтобы компрометация deploy-бота не давала доступ к GitHub; в общем `.env` остаются только `VLOOPER_VERSION` и `VLOOPER_DB_PASSWORD` (нужны postgres/инициализации и деплою).
+**Почему секреты vlooper отдельно:** `.env` читают compose, `aw_devops_bot` и `backup.sh`. GitHub-PAT (запись в форк, создание PR) и ключи модели (`DEEPSEEK_API_KEY`, `MODEL_API_KEY`, `ZHIPU_API_KEY`) в этот файл не кладутся, чтобы компрометация deploy-бота не давала доступ к GitHub; в общем `.env` остаются только `VLOOPER_VERSION` и `VLOOPER_DB_PASSWORD` (нужны postgres/инициализации и деплою).
 
 **Контракт `.env.example`** (секреты ≠ версии):
 
@@ -301,6 +301,6 @@ docker compose up -d smlq_sfw
 8. Бэкап: ручной `backup.sh` → 4 дампа + 2 tar + строка в `backups`; `/backup` доставляет файл; **restore-тест на локальной машине** из файлов, полученных через `/backup` (pg_restore --clean + распаковка) — validates оба механизма.
 9. Телефон подключается по `tg://proxy`-ссылке; после рестарта контейнера ссылка не меняется (секрет пинован).
 10. `ansible-playbook` повторный запуск идемпотентен (no-op не ломает стек).
-11. Изоляция vlooper: из контейнера `vlooper` прямой запрос наружу не проходит; через `vlooper-egress` проходит только allowlist (`api.telegram.org`, GitHub, DeepSeek, `tokenplan.su`, реестры); `vlooper` не достигает `notekeeper-*`, `smlq_sfw` и `docker-socket-proxy`.
+11. Изоляция vlooper: из контейнера `vlooper` прямой запрос наружу не проходит; через `vlooper-egress` проходит только allowlist (`api.telegram.org`, GitHub, DeepSeek, `tokenplan.su`, `api.z.ai`, реестры); `vlooper` не достигает `notekeeper-*`, `smlq_sfw` и `docker-socket-proxy`.
 12. Чистая машина: новый `inventory` + `ansible-playbook` с паролем vault поднимает стек с нуля; без пароля `ansible/group_vars/all/vault.yml` не читается; `git grep` не находит значений из списка ключей.
 13. Алерты: остановленный контейнер из белого списка и имитация заполнения диска дают сообщение в Telegram; повторная проверка не спамит; восстановление приходит отдельным сообщением.
