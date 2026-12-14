@@ -7,6 +7,7 @@
 - Порядок работ и проверки — [PLAN.md](PLAN.md).
 - Как приводится хост — [docs/BOOTSTRAP.md](docs/BOOTSTRAP.md).
 - SSH-доступ к серверу — [docs/SSH.md](docs/SSH.md).
+- Выход в сеть через сервер (SOCKS5 + Chrome) — [docs/PROXY.md](docs/PROXY.md).
 - Секреты (ansible-vault) — [docs/SECRETS.md](docs/SECRETS.md).
 
 ## Хост
