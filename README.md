@@ -2,6 +2,7 @@
 
 Инфраструктура VPS как код: хост настраивает Ansible, сервисы поднимает Docker Compose.
 
+- Пошаговый прогон с нуля — [docs/RUNBOOK.md](docs/RUNBOOK.md).
 - Контракт результата — [SPEC.md](SPEC.md).
 - Порядок работ и проверки — [PLAN.md](PLAN.md).
 - Как приводится хост — [docs/BOOTSTRAP.md](docs/BOOTSTRAP.md).
