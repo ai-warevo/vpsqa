@@ -14,7 +14,8 @@
 ```bash
 make setup                                 # один раз: ansible-core + коллекции
 make provision HOST=vpsqa                   # ключ берётся из ~/.ssh/config
-make vault-new                              # один раз: секреты (шифртекст в git)
+make vault-new                              # один раз: локальный зашифрованный vault.yml (вне git) из шаблона
+make vault-edit                             # вписать значения вместо CHANGE_ME
 make secrets HOST=vpsqa ARGS=--ask-vault-pass
 ```
 

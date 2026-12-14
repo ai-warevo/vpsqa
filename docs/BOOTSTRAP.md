@@ -38,6 +38,6 @@ make provision HOST=<VPS_IPv4>
 ## Ещё не сделано (следующие шаги PLAN.md)
 
 - Клон этого репозитория в `/opt/vpsqa` (read-only deploy key) — роль `compose` в 1.4.
-- Секреты в `ansible/secrets.yml` (ansible-vault) и материализация `.env`/`configs/` — 1.4.
+- Материализация `.env`/`configs/` из локального `ansible/group_vars/all/vault.yml` (ansible-vault, вне git) — 1.4.
 - `DOCKER-USER` для публикуемых портов (9999) — шаг 2.4, вместе с `tg-ws-proxy`.
 - fail2ban, cron бэкапов 04:00 — 1.4/4.1.
