@@ -44,6 +44,7 @@
     - vlooper_gh_token_engineer
     - vlooper_gh_token_reviewer
     - deepseek_api_key
+    - vlooper_model_api_key
   when: "'vlooper' in vpsqa_enabled_apps"
 
 - name: Smlq vault variables are filled in

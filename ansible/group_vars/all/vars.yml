@@ -10,7 +10,7 @@ vpsqa_repo_version: "main"
 # Пины образов (голые semver) для .env; бот при деплое/откате передаёт override версии через env процесса.
 smlq_version: "1.6.0"
 notekeeper_version: "0.1.0"
-vlooper_version: "2.0.1"
+vlooper_version: "2.0.2"
 
 # Какие приложения (боты) разворачиваются сейчас. Владелец проверяет их по одному,
 # поэтому секреты и конфиги выключенных приложений в vault не требуются.
@@ -36,8 +36,9 @@ vlooper_data_dir: "/data"
 vlooper_workspace_dir: "/data/workspaces"
 vlooper_http_port: 8090
 vlooper_log_level: "INFO"
-vlooper_model_default: "deepseek/deepseek-flash#high"
-vlooper_model_escalated: "deepseek/deepseek-v4-pro#high"
+vlooper_model_default: "gateway/deepseek-v4-pro"
+vlooper_model_escalated: "gateway/deepseek-v4-pro"
+vlooper_model_base_url: "https://tokenplan.su/v1"
 vlooper_max_minutes: 90
 vlooper_max_steps: 60
 vlooper_max_minutes_without_progress: 20

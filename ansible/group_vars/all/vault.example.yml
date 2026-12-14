@@ -70,3 +70,6 @@ vlooper_gh_token_engineer: "CHANGE_ME"
 # https://github.com/settings/personal-access-tokens/new
 vlooper_gh_token_reviewer: "CHANGE_ME"
 deepseek_api_key: "CHANGE_ME"
+# OpenAI-compatible gateway (сейчас tokenplan.su). Нужен, когда модели vlooper
+# используют provider id gateway (MODEL_DEFAULT=gateway/...).
+vlooper_model_api_key: "CHANGE_ME"

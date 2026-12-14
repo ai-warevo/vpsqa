@@ -28,7 +28,8 @@
   compose и инициализация четырёх БД, даже пока приложения этих БД не запущены.
 - `vlooper_db_dsn` (пароль совпадает с `vlooper_db_password`).
 - `vlooper_tg_bot_token`, `vlooper_gh_token_engineer`, `vlooper_gh_token_reviewer`,
-  `deepseek_api_key`.
+  `deepseek_api_key`, `vlooper_model_api_key` (ключ OpenAI-совместимого gateway;
+  сейчас `tokenplan.su`).
 
 Остальные ключи шаблона (smlq, notekeeper, aw_devops_bot, tg-ws-proxy, `vault_deploy_key`,
 `smlq_db_dsn`) можно оставить `CHANGE_ME` до включения соответствующего приложения.
