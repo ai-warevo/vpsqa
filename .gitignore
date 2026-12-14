@@ -1,0 +1,13 @@
+# секреты и значения, которых не должно быть в git
+.env
+configs/
+secrets/
+backups/
+vault/
+ansible/inventory.ini
+*.vault-pass
+
+# локальное окружение
+.venv/
+__pycache__/
+*.pyc
