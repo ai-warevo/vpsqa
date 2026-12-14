@@ -38,8 +38,6 @@
     repo: "{{ vpsqa_repo_url }}"
     dest: /opt/vpsqa
     version: "{{ vpsqa_repo_version }}"
-    key_file: /root/.ssh/vpsqa_deploy_ed25519
-    accept_hostkey: true
 
 - name: Bring up the compose stack
   ansible.builtin.command:

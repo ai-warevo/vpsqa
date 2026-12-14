@@ -3,7 +3,7 @@
 Одна последовательность от пустой рабочей машины до настроенного хоста. В каждом шаге:
 команда → ожидаемый вывод → проверка. Ручных действий **на сервере** нет; единственный
 человеческий ввод — пароль root из панели провайдера (шаг 1), пароль ansible-vault и
-создание двух deploy-ключей в GitHub (шаг 4).
+значения секретов в vault (шаг 4).
 
 Рабочая машина: WSL/ноутбук с доступом к GitHub и к VPS.
 Сервер: [HOSTING.md](HOSTING.md) — провайдер, железо и альтернативы.
@@ -15,7 +15,7 @@
 | 1 | SSH-доступ по ключу + алиас `vpsqa` | готово у владельца |
 | 2 | Клон репозитория на рабочую машину | готово 2026-12-14 |
 | 3 | `ansible-core` + коллекция `community.general` | готово 2026-12-14 (`core 2.21.7`) |
-| 4 | Vault: общие ключи и ключи активных приложений (сейчас vlooper) | в работе: нужны пароли PostgreSQL, `vlooper_db_dsn`, секреты vlooper и `vpsqa_deploy_key` |
+| 4 | Vault: общие ключи и ключи активных приложений (сейчас vlooper) | в работе: нужны пароли PostgreSQL, `vlooper_db_dsn` и секреты vlooper |
 | 5 | Полный деплой: `make deploy HOST=vpsqa` | ещё не выполнялся; до 1.4 хост поднимался старым `site.yml` (роли base/docker/host/ufw) |
 | 6 | Повторный `make deploy`: `changed=0` | ждёт шага 5 |
 | 7 | Проверка хоста и стека по контракту | ждёт шага 5 |
@@ -53,7 +53,7 @@ ssh vpsqa 'uname -m; . /etc/os-release && echo "$PRETTY_NAME"'
 ## Шаг 2. Клон репозитория
 
 ```bash
-git clone git@github.com:ai-warevo/vpsqa.git ~/vpsqa
+git clone https://github.com/ai-warevo/vpsqa.git ~/vpsqa
 cd ~/vpsqa
 ```
 
@@ -87,12 +87,14 @@ EDITOR=nano make vault-edit    # ключи активных приложени�
 - Telegram user id владельца (`telegram_owner_ids`), пять паролей PostgreSQL и
   `vlooper_db_dsn`.
 - Секреты vlooper: Telegram-токен, оба GitHub-токена, ключ DeepSeek.
-- `vpsqa_deploy_key` — read-only ключ этого репозитория (роль `compose` клонирует код).
+
+Отдельный deploy-ключ для клонирования `vpsqa` не нужен: репозиторий публичный, роль
+`compose` клонирует его по HTTPS. Deploy keys в организации `ai-warevo` отключены.
 
 Остальные секреты шаблона (smlq, notekeeper, `aw_devops_bot`, `tg-ws-proxy`,
 `vault_deploy_key`, `smlq_db_dsn`) можно оставить `CHANGE_ME`: пока приложение
-выключено, роль `files` их не требует и не материализует. Как создать deploy-ключ и
-куда положить публичную часть — [SECRETS.md](SECRETS.md).
+выключено, роль `files` их не требует и не материализует. Как создать deploy-ключ для
+vault-репозитория и куда положить публичную часть — [SECRETS.md](SECRETS.md).
 
 Проверка (локально; вывод не вставляй в чат и PR):
 

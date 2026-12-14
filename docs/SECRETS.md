@@ -13,7 +13,7 @@
 | Схема ключей | `ansible/group_vars/all/vault.example.yml` с `CHANGE_ME`, коммитится |
 | Пароль vault | менеджер паролей владельца, вводится руками при `make vault-*` и `make deploy` |
 | Не-секретные константы | `ansible/group_vars/all.yml` (версии, пути, логины, лимиты vlooper, список включённых приложений `vpsqa_enabled_apps`) |
-| Материализованные файлы на хосте | `/opt/vpsqa/.env`, `/opt/vpsqa/configs/**`, `/opt/vpsqa/secrets/**`, `/root/.ssh/vpsqa_deploy_ed25519` |
+| Материализованные файлы на хосте | `/opt/vpsqa/.env`, `/opt/vpsqa/configs/**`, `/opt/vpsqa/secrets/**` |
 
 `vault.example.yml` лежит рядом с `vault.yml` и подхватывается Ansible как переменные с
 плейсхолдерами. Реальный `vault.yml` перекрывает значения. Роль `files` проверяет
@@ -26,7 +26,6 @@
 - Пароли PostgreSQL: `postgres_password`, `smlq_db_password`,
   `notekeeper_db_password`, `vpsqa_db_password`, `vlooper_db_password` — их требуют
   compose и инициализация четырёх БД, даже пока приложения этих БД не запущены.
-- `vpsqa_deploy_key` — read-only deploy key репозитория `ai-warevo/vpsqa`.
 - `vlooper_db_dsn` (пароль совпадает с `vlooper_db_password`).
 - `vlooper_tg_bot_token`, `vlooper_gh_token_engineer`, `vlooper_gh_token_reviewer`,
   `deepseek_api_key`.
@@ -58,25 +57,23 @@ make vault-view    # посмотреть (спросит пароль vault)
 - Секреты vlooper (Telegram, оба GitHub-токена, ключ DeepSeek) — нужны сейчас. Секреты
   smlq, notekeeper, `aw_devops_bot`, `tg-ws-proxy` — при включении соответствующих
   приложений.
-- Приватные deploy-ключи:
-  - `vpsqa_deploy_key` — read-only deploy key репозитория `ai-warevo/vpsqa`; плейбук
-    кладёт его в `/root/.ssh/vpsqa_deploy_ed25519` и им роль `compose` тянет код.
-    Нужен сейчас.
+- Приватный deploy-ключ:
   - `vault_deploy_key` — deploy key приватного vault-репозитория notekeeper; плейбук
     кладёт его в `/opt/vpsqa/secrets/vault_ed25519`. Нужен при включении notekeeper.
 
-Deploy-ключи создаются владельцем один раз на control-машине (приватная часть — только
-в vault, публичная — в настройках репозитория GitHub):
+Для `vpsqa` deploy-ключ не нужен: репозиторий публичный, роль `compose` клонирует его
+по HTTPS. Deploy keys в организации `ai-warevo` отключены.
+
+Ключ vault-репозитория создаётся владельцем один раз на control-машине (приватная часть —
+только в vault, публичная — в настройках репозитория GitHub):
 
 ```bash
-ssh-keygen -t ed25519 -N "" -C "vpsqa-deploy" -f ~/.ssh/vpsqa_deploy_ed25519
 ssh-keygen -t ed25519 -N "" -C "vault-deploy" -f ~/.ssh/vault_deploy_ed25519
 ```
 
-Публичный `vpsqa_deploy_ed25519.pub` — в Deploy keys репозитория `ai-warevo/vpsqa` с
-read-only. Публичный `vault_deploy_ed25519.pub` — в Deploy keys приватного vault-репозитория
-с правом записи (когда включается notekeeper). Приватные ключи вставляются в
-`vpsqa_deploy_key` и `vault_deploy_key` через `make vault-edit`.
+Публичный `vault_deploy_ed25519.pub` — в Deploy keys приватного vault-репозитория
+с правом записи (когда включается notekeeper). Приватный ключ вставляется в
+`vault_deploy_key` через `make vault-edit`.
 
 ## Материализовать на хост
 
@@ -95,9 +92,8 @@ make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только секреты/к
 | `/opt/vpsqa/configs/vlooper/squid.conf` | 0644 | root | `vlooper-egress` |
 | `/opt/vpsqa/secrets/vault_ed25519` | 0600 | 10001:10001 | `notekeeper-mcp`, только при включённом notekeeper |
 | `/opt/vpsqa/secrets/deepseek_api_key` | 0600 | root | OpenCode probe (RUNBOOK шаг 8) |
-| `/root/.ssh/vpsqa_deploy_ed25519` | 0600 | root | git в роли `compose` |
 
-`vault_deploy_key`, `vpsqa_deploy_key` и `deepseek_api_key` пишутся с `no_log`; значения не печатаются.
+`vault_deploy_key` и `deepseek_api_key` пишутся с `no_log`; значения не печатаются.
 Каталоги: `/opt/vpsqa/secrets` — 0700 root, `/opt/vpsqa/backups` — 0700 uid 10001,
 `/opt/vpsqa/vault` — 0750 uid 10001 (uid образа notekeeper, SPEC §6).
 

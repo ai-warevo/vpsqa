@@ -29,7 +29,6 @@
     - notekeeper_db_password
     - vpsqa_db_password
     - vlooper_db_password
-    - vpsqa_deploy_key
 
 - name: Vlooper vault variables are filled in
   ansible.builtin.assert:
@@ -143,13 +142,6 @@
     quiet: true
   when: "'smlq' in vpsqa_enabled_apps"
 
-- name: Repository deploy key is a private key
-  ansible.builtin.assert:
-    that:
-      - "'PRIVATE KEY' in vpsqa_deploy_key"
-    fail_msg: "vpsqa_deploy_key должен содержать приватный ключ"
-    quiet: true
-
 - name: Vault deploy key is a private key
   ansible.builtin.assert:
     that:
@@ -193,23 +185,6 @@
     - { path: backups, owner: "10001", mode: "0700" }
   loop_control:
     label: "{{ item.path or '.' }}"
-
-- name: Root SSH directory for the repository deploy key
-  ansible.builtin.file:
-    path: /root/.ssh
-    state: directory
-    owner: root
-    group: root
-    mode: "0700"
-
-- name: Read-only deploy key for the vpsqa repository
-  ansible.builtin.copy:
-    dest: /root/.ssh/vpsqa_deploy_ed25519
-    content: "{{ vpsqa_deploy_key | trim }}\n"
-    owner: root
-    group: root
-    mode: "0600"
-  no_log: true
 
 - name: Deploy key for the private vault repository
   ansible.builtin.copy:

@@ -59,10 +59,14 @@ tg_proxy_public_ip: "CHANGE_ME"
 # vlooper: отдельный Telegram-бот, GitHub-токены и ключ DeepSeek (SPEC §8).
 # Нужно сейчас: vlooper есть в vpsqa_enabled_apps (первый проверяемый бот).
 vlooper_tg_bot_token: "CHANGE_ME"
+# GitHub PAT (classic) от аккаунта-исполнителя (ai-vibeqodez).
+# Нужен для форков, веток, коммитов и создания Draft PR.
+# Scopes: repo, workflow.
+# https://github.com/settings/tokens/new
 vlooper_gh_token_engineer: "CHANGE_ME"
+# GitHub Fine-grained PAT от аккаунта-ревьюера (senior-architect) на организацию ai-warevo.
+# Нужен для публикации ревью и комментариев без права записи в код.
+# Access: All repositories | Permissions: Pull requests (Read & write), Contents (Read-only), Metadata (Read-only).
+# https://github.com/settings/personal-access-tokens/new
 vlooper_gh_token_reviewer: "CHANGE_ME"
 deepseek_api_key: "CHANGE_ME"
-
-# Read-only deploy key для клонирования ai-warevo/vpsqa на хост (нужен всегда).
-# vault_deploy_key выше нужен только для notekeeper.
-vpsqa_deploy_key: "CHANGE_ME"
