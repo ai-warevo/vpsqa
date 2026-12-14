@@ -16,6 +16,7 @@ services:
       VLOOPER_DB_PASSWORD: ${VLOOPER_DB_PASSWORD:?VLOOPER_DB_PASSWORD is required}
     volumes:
       - pg_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
     networks:
       - vpsqa_net
       - vlooper_net

@@ -142,10 +142,11 @@ ssh vpsqa 'curl -fsSL https://raw.githubusercontent.com/ai-vibeqodez/vlooper/spi
 
 ## Шаг 9. Дальше по PLAN.md
 
-- 1.1–1.2 закрыты (2026-12-14): `.env.example`, `compose.yml` (`postgres` +
-  `docker-socket-proxy`), Makefile-цели; локально `make check` зелёный.
-- 1.3 инициализация БД (4 роли, 4 базы) — следующий шаг.
-- 1.4 остаток: клон репо на хост через deploy key, cron, бэкапы, fail2ban.
+- 1.1–1.3 закрыты (2026-12-14): `.env.example`, `compose.yml` (`postgres` +
+  `docker-socket-proxy`), Makefile-цели, `db/init/` (4 роли и 4 базы);
+  локально `make check` зелёный.
+- 1.4 остаток — следующий шаг: роли `files`/`cron`/`compose`, клон репо на хост
+  через deploy key, материализация конфигов, fail2ban, бэкапы.
 - Phase 0 vlooper закрыт (2026-12-14): результат в vlooper `docs/OPENCODE-SPIKE.md`, SPEC §6 поправлен (PR #33). Дальше — Фазы 1+ vlooper.
 
 ## Если что-то упало

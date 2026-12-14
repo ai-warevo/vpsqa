@@ -40,6 +40,6 @@ make down
 `ALLOW_*`, `DELETE` и `ALLOW_LOGS` описаны в `compose.yml`; после мержа PR вернуть
 релизный тег.
 
-Статус: плейбук хоста (`base`, `docker`, `host`, `ufw`) и шаги 1.1–1.2 (`README.md`,
-`AGENTS.md`, `.env.example`, `compose.yml`, `Makefile`). БД, остаток 1.4, бот и бэкапы —
-следующие шаги PLAN.md.
+Статус: плейбук хоста (`base`, `docker`, `host`, `ufw`) и шаги 1.1–1.3 (`README.md`,
+`AGENTS.md`, `.env.example`, `compose.yml`, `Makefile`, `db/init/`). Остаток 1.4, бот и
+бэкапы — следующие шаги PLAN.md.
