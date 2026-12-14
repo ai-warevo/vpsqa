@@ -16,7 +16,7 @@
 | 3 | `ansible-core` + коллекции на рабочей машине | готово 2026-12-14 (`core 2.21.7`) |
 | 4 | Провижининг хоста (`site.yml`) | готово 2026-12-14 |
 | 5 | Повторный прогон: `changed=0` | готово 2026-12-14 (`ok=25 changed=0 skipped=4 failed=0`) |
-| 6 | Проверка хоста по контракту | — |
+| 6 | Проверка хоста по контракту | готово 2026-12-14 (compose v5.8.1, cgroup=2, swap 4.5 GiB, ufw только 22/tcp) |
 | 7 | Секреты в vault + материализация | — |
 | 8 | Phase 0 spike OpenCode (vlooper) | скрипт готов, ждёт 4–7 |
 
@@ -105,8 +105,9 @@ ufw status | head -6
 ls -ld /opt/vpsqa /opt/vpsqa/secrets /opt/vpsqa/configs/vlooper'
 ```
 
-Ожидаемо: `Hello from Docker!`, `Docker Compose version v2.x`, `cgroup=2 driver=overlay2`,
-swap 4.5 GiB, `Status: active` и правило только на 22/tcp, каталоги с правами `755/700/750`.
+Ожидаемо: `Hello from Docker!`, `Docker Compose version v5.x`, `cgroup=2 driver=overlayfs`
+(новый Engine использует containerd-snapshotter — это норма, а не сбой), swap 4.5 GiB,
+`Status: active` и правило только на 22/tcp, каталоги с правами `755/700/750`.
 
 ## Шаг 7. Секреты
 
