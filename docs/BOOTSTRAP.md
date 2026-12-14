@@ -8,8 +8,9 @@
 ## Прогон
 
 ```bash
-make deps                 # один раз: коллекция community.general
-make provision HOST=<VPS_IPv4> ARGS=--ask-vault-pass   # спросит пароль ssh (и vault, если есть)
+make setup                              # один раз: ansible-core + коллекции
+make provision HOST=vpsqa               # хост; ключ и алиас — из ~/.ssh/config
+make secrets HOST=vpsqa ARGS=--ask-vault-pass          # секреты из vault (docs/SECRETS.md)
 ```
 
 Повторный прогон проверяет идемпотентность:

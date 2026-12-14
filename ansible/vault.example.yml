@@ -1,0 +1,4 @@
+# Пример структуры секретов (в репозиторий НЕ попадает как plaintext).
+# Реальный файл — ansible/group_vars/all/vault.yml, создаётся `make vault-new`
+# (ansible-vault сразу шифрует). В git лежит только шифртекст.
+deepseek_api_key: "sk-..."

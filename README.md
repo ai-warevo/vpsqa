@@ -6,12 +6,15 @@
 - Порядок работ и проверки — [PLAN.md](PLAN.md).
 - Как приводится хост — [docs/BOOTSTRAP.md](docs/BOOTSTRAP.md).
 - SSH-доступ к серверу — [docs/SSH.md](docs/SSH.md).
+- Секреты (ansible-vault) — [docs/SECRETS.md](docs/SECRETS.md).
 
 ## Хост
 
 ```bash
-make deps                                  # один раз: коллекция community.general
-make provision HOST=<VPS_IPv4>             # спросит пароль ssh, прогонит ansible/site.yml
+make setup                                 # один раз: ansible-core + коллекции
+make provision HOST=vpsqa                   # ключ берётся из ~/.ssh/config
+make vault-new                              # один раз: секреты (шифртекст в git)
+make secrets HOST=vpsqa ARGS=--ask-vault-pass
 ```
 
 Повторный прогон идемпотентен (`changed=0`) — это и есть проверка, что хост не разъехался с кодом.
