@@ -12,7 +12,7 @@
 | Значения секретов и адресов | локальный `ansible/group_vars/all/vault.yml`, зашифрован ansible-vault, в `.gitignore` |
 | Схема ключей | `ansible/group_vars/all/vault.example.yml` с `CHANGE_ME`, коммитится |
 | Пароль vault | менеджер паролей владельца, вводится руками при `make vault-*` и `make deploy` |
-| Не-секретные константы | `ansible/group_vars/all.yml` (версии, пути, логины, лимиты vlooper, список включённых приложений `vpsqa_enabled_apps`) |
+| Не-секретные константы | `ansible/group_vars/all/vars.yml` (версии, пути, логины, лимиты vlooper, список включённых приложений `vpsqa_enabled_apps`) |
 | Материализованные файлы на хосте | `/opt/vpsqa/.env`, `/opt/vpsqa/configs/**`, `/opt/vpsqa/secrets/**` |
 
 `vault.example.yml` лежит рядом с `vault.yml` и подхватывается Ansible как переменные с

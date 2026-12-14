@@ -2,6 +2,8 @@
 # Не-секретные переменные, общие для всех хостов. Токены, пароли, DSN,
 # API-адреса/модели, deploy-ключи и прочие значения конкретного VPS — в
 # локальном ansible/group_vars/all/vault.yml (шаблон — vault.example.yml).
+# Файл лежит в group_vars/all/, потому что Ansible не читает group_vars/all.yml,
+# если рядом есть каталог group_vars/all/ с vault.yml.
 vpsqa_repo_url: "https://github.com/ai-warevo/vpsqa.git"
 vpsqa_repo_version: "main"
 
