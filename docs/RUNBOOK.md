@@ -17,7 +17,7 @@
 | 4 | Провижининг хоста (`site.yml`) | готово 2026-12-14 |
 | 5 | Повторный прогон: `changed=0` | готово 2026-12-14 (`ok=25 changed=0 skipped=4 failed=0`) |
 | 6 | Проверка хоста по контракту | готово 2026-12-14 (compose v5.8.1, cgroup=2, swap 4.5 GiB, ufw только 22/tcp) |
-| 7 | Секреты в vault + материализация | готово 2026-12-14 (`deepseek_api_key` 0600 root) |
+| 7 | Секреты в vault + материализация | готово 2026-12-14 (`deepseek_api_key` 0600 root; `vault.yml` только локально, вне git) |
 | 8 | Phase 0 spike OpenCode (vlooper) | скрипт готов, ждёт запуска |
 
 ## Шаг 1. SSH-доступ с рабочей машины (один раз)
@@ -111,12 +111,16 @@ ls -ld /opt/vpsqa /opt/vpsqa/secrets /opt/vpsqa/configs/vlooper'
 
 ## Шаг 7. Секреты
 
+`vault.yml` живёт только локально на control-машине (в `.gitignore`); в git — лишь
+шаблон `vault.example.yml` с `CHANGE_ME`.
+
 ```bash
-# откроется редактор: вписать deepseek_api_key: "sk-..."
-EDITOR=nano make vault-new
+make vault-new     # шифрует шаблон в локальный vault.yml, спросит новый пароль vault
+make vault-edit    # впиши deepseek_api_key вместо CHANGE_ME
 make secrets HOST=vpsqa ARGS=--ask-vault-pass
 ```
 
+Пароль vault сохрани в менеджере паролей: без него `vault.yml` не расшифровать.
 Проверка без раскрытия значения:
 
 ```bash

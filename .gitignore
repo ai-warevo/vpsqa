@@ -5,6 +5,7 @@ secrets/
 backups/
 vault/
 ansible/inventory.ini
+ansible/group_vars/all/vault.yml
 *.vault-pass
 
 # локальное окружение

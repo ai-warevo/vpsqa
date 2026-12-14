@@ -1,0 +1,5 @@
+# Шаблон секретов. В git лежит только он, без реальных значений.
+# `make vault-new` копирует его в локальный vault.yml и шифрует ansible-vault.
+# vault.yml в git не попадает даже шифртекстом: он в .gitignore и живёт только
+# на control-машине владельца. Значения вписываются через `make vault-edit`.
+deepseek_api_key: "CHANGE_ME"

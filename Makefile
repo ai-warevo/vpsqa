@@ -17,7 +17,7 @@ help:
 	@echo "make setup                     один раз: поставить ansible-core и коллекции"
 	@echo "make provision HOST=vpsqa      привести хост к состоянию из ansible/site.yml"
 	@echo "make secrets HOST=vpsqa ARGS=--ask-vault-pass   материализовать секреты из vault"
-	@echo "make vault-new | vault-edit | vault-view        работа с шифртекстом секретов"
+	@echo "make vault-new | vault-edit | vault-view        локальный vault.yml (вне git): создать/править/посмотреть"
 	@echo "make syntax                    проверка синтаксиса плейбуков"
 	@echo "ASK=-k                         если ssh просит пароль вместо ключа"
 
@@ -42,7 +42,9 @@ secrets: inventory
 	cd ansible && $(ANSIBLE) secrets.yml $(ASK) $(ARGS)
 
 vault-new:
-	cd ansible && $(VAULT) create group_vars/all/vault.yml
+	@test ! -f ansible/group_vars/all/vault.yml || { echo "vault.yml уже есть — правь через make vault-edit"; exit 1; }
+	cd ansible && $(VAULT) encrypt --output group_vars/all/vault.yml group_vars/all/vault.example.yml
+	@echo "vault.yml создан из шаблона (CHANGE_ME); впиши значения: make vault-edit"
 
 vault-edit:
 	cd ansible && $(VAULT) edit group_vars/all/vault.yml
