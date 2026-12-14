@@ -2,7 +2,8 @@
 
 Одна последовательность от пустой рабочей машины до настроенного хоста. В каждом шаге:
 команда → ожидаемый вывод → проверка. Ручных действий **на сервере** нет; единственный
-человеческий ввод — пароль root из панели провайдера (шаг 1) и пароль ansible-vault (шаг 7).
+человеческий ввод — пароль root из панели провайдера (шаг 1), пароль ansible-vault и
+создание двух deploy-ключей в GitHub (шаг 4).
 
 Рабочая машина: WSL/ноутбук с доступом к GitHub и к VPS.
 Сервер: [HOSTING.md](HOSTING.md) — провайдер, железо и альтернативы.
@@ -13,12 +14,15 @@
 | --- | --- | --- |
 | 1 | SSH-доступ по ключу + алиас `vpsqa` | готово у владельца |
 | 2 | Клон репозитория на рабочую машину | готово 2026-12-14 |
-| 3 | `ansible-core` + коллекции на рабочей машине | готово 2026-12-14 (`core 2.21.7`) |
-| 4 | Провижининг хоста (`site.yml`) | готово 2026-12-14 |
-| 5 | Повторный прогон: `changed=0` | готово 2026-12-14 (`ok=25 changed=0 skipped=4 failed=0`) |
-| 6 | Проверка хоста по контракту | готово 2026-12-14 (compose v5.8.1, cgroup=2, swap 4.5 GiB, ufw только 22/tcp) |
-| 7 | Секреты в vault + материализация | готово 2026-12-14 (`deepseek_api_key` 0600 root; `vault.yml` только локально, вне git) |
-| 8 | Phase 0 spike OpenCode (vlooper) | готово 2026-12-14 (V2 2.5.1 подтверждён; результат — vlooper `docs/OPENCODE-SPIKE.md`) |
+| 3 | `ansible-core` + коллекция `community.general` | готово 2026-12-14 (`core 2.21.7`) |
+| 4 | Vault: все ключи 1.4, включая deploy-ключи | в работе: `deepseek_api_key` внесён; новые ключи нужно добавить |
+| 5 | Полный деплой: `make deploy HOST=vpsqa` | ещё не выполнялся; до 1.4 хост поднимался старым `site.yml` (роли base/docker/host/ufw) |
+| 6 | Повторный `make deploy`: `changed=0` | ждёт шага 5 |
+| 7 | Проверка хоста и стека по контракту | ждёт шага 5 |
+| 8 | Phase 0 spike OpenCode (vlooper) | готово 2026-12-14 |
+
+Шаги 5–7 объединяют первый деплой, идемпотентность и проверку: с 1.4 `site.yml` сам
+материализует секреты, клонирует код и поднимает compose.
 
 ## Шаг 1. SSH-доступ с рабочей машины (один раз)
 
@@ -54,6 +58,7 @@ cd ~/vpsqa
 ```
 
 Проверка: `git log --oneline -1` печатает коммит, `ls` — `Makefile`, `ansible/`, `docs/`.
+Код, который попадёт на хост, должен быть в `origin/main`.
 
 ## Шаг 3. Ansible на рабочей машине (один раз)
 
@@ -67,67 +72,90 @@ bash scripts/control-machine-setup.sh
 
 Если `make` не установлен, скрипт об этом скажет: `sudo apt-get install -y make`.
 
-## Шаг 4. Провижининг хоста
-
-```bash
-make provision HOST=vpsqa
-```
-
-Что ставит: базовые пакеты, `TZ=Asia/Krasnoyarsk`, swap 4 GiB + fstab + `vm.swappiness=10`,
-Docker Engine из официального репозитория с `daemon.json` (логи `10m × 3`),
-каталоги `/opt/vpsqa/*`, `ufw` (вход только 22/tcp).
-
-Ожидаемо в конце: recap `vpsqa : ok=28 changed=... failed=0` и задача `docker versions` с
-`Docker Compose version v2.x` и `Ubuntu 26.04`.
-
-Если ssh просит пароль вместо ключа — `make provision HOST=vpsqa ASK=-k`.
-
-Осторожно: если на хосте уже есть postgres/другие сервисы — сначала снапшот в панели.
-Первый прогон на существующем сервере — всегда после снапшота.
-
-## Шаг 5. Идемпотентность (обязательный чек)
-
-```bash
-make provision HOST=vpsqa
-```
-
-Ожидаемо: `changed=0`. Любой `changed` — повод разобраться, что расходится с кодом.
-
-## Шаг 6. Проверка хоста по контракту
-
-```bash
-ssh vpsqa 'set -e
-docker run --rm hello-world | head -3
-docker compose version
-docker info -f "cgroup={{.CgroupVersion}} driver={{.Driver}}"
-free -h | sed -n 2,3p; swapon --show
-ufw status | head -6
-ls -ld /opt/vpsqa /opt/vpsqa/secrets /opt/vpsqa/configs/vlooper'
-```
-
-Ожидаемо: `Hello from Docker!`, `Docker Compose version v5.x`, `cgroup=2 driver=overlayfs`
-(новый Engine использует containerd-snapshotter — это норма, а не сбой), swap 4.5 GiB,
-`Status: active` и правило только на 22/tcp, каталоги с правами `755/700/750`.
-
-## Шаг 7. Секреты
+## Шаг 4. Vault
 
 `vault.yml` живёт только локально на control-машине (в `.gitignore`); в git — лишь
 шаблон `vault.example.yml` с `CHANGE_ME`.
 
 ```bash
-make vault-new     # шифрует шаблон в локальный vault.yml, спросит новый пароль vault
-make vault-edit    # впиши deepseek_api_key вместо CHANGE_ME
-make secrets HOST=vpsqa ARGS=--ask-vault-pass
+make vault-new     # только если vault.yml ещё нет; иначе пропустить
+make vault-edit    # впиши ВСЕ ключи из vault.example.yml
 ```
 
-Пароль vault сохрани в менеджере паролей: без него `vault.yml` не расшифровать.
-Проверка без раскрытия значения:
+Что нужно подготовить и вписать (не отправляя значения в чат или PR):
+
+- Telegram user id владельца (`telegram_owner_ids`), пароли PostgreSQL, оба DSN.
+- Секреты smlq, notekeeper, `aw_devops_bot`, `tg-ws-proxy`, vlooper (токены и ключ DeepSeek).
+- Два deploy-ключа:
+  - `vpsqa_deploy_key` — read-only ключ этого репозитория (роль `compose` клонирует код);
+  - `vault_deploy_key` — ключ приватного vault-репозитория notekeeper (роль `files` кладёт
+    его в `/opt/vpsqa/secrets/vault_ed25519`).
+  Как их создать и куда положить публичные части — [SECRETS.md](SECRETS.md).
+
+Проверка (локально; вывод не вставляй в чат и PR):
 
 ```bash
-ssh vpsqa 'ls -l /opt/vpsqa/secrets/'
+ansible-vault view ansible/group_vars/all/vault.yml   # спросит пароль; без пароля не читается
 ```
 
-Ожидаемо: `deepseek_api_key`, `-rw------- root root`. Правила — [SECRETS.md](SECRETS.md).
+Пароль vault сохрани в менеджере паролей. Значения не должны попадать в переписку,
+коммиты и PR.
+
+## Шаг 5. Полный деплой
+
+```bash
+make deploy HOST=vpsqa
+```
+
+Команда спросит пароль vault. Что произойдёт: роль `base` (пакеты, fail2ban, swap),
+`docker` (Engine + daemon.json), `ufw` (22 + 9999), `files` (каталоги, секреты, `.env`,
+`configs/smlq/config.json`, `configs/vlooper/env`, `squid.conf`), `cron` (бэкап 04:00) и
+`compose` (git-клон/обновление `/opt/vpsqa` и `docker compose up -d`).
+
+Ожидаемо: recap без `failed>0`; `postgres` и `docker-socket-proxy` подняты. На существующем
+хосте с каталогами от 1.1–1.3 роль `compose` сама добавляет git-метаданные и origin, поэтому
+руками `/opt/vpsqa` удалять не нужно.
+
+Если ssh просит пароль вместо ключа — `make deploy HOST=vpsqa ASK=-k`.
+Если упало на проверке vault, значит в локальном `vault.yml` остался `CHANGE_ME` или
+DSN не содержит пароль БД: дополни `vault.yml` и повтори.
+
+## Шаг 6. Идемпотентность (обязательный чек)
+
+```bash
+make deploy HOST=vpsqa
+```
+
+Ожидаемо: `changed=0` и `failed=0`. Любой `changed` — повод разобраться, что расходится
+с кодом. Первый прогон после 1.4 почти наверняка будет с изменениями; это нормально.
+
+## Шаг 7. Проверка хоста и стека по контракту
+
+Read-only проверки на сервере; секретные файлы не печатаем.
+
+```bash
+ssh vpsqa 'set -e
+cd /opt/vpsqa
+docker compose ps
+git log --oneline -1
+systemctl is-active docker fail2ban cron
+ufw status | head -8
+stat -c "%a %U:%G %n" \
+  /opt/vpsqa /opt/vpsqa/secrets /opt/vpsqa/configs/vlooper /opt/vpsqa/backups /opt/vpsqa/vault \
+  /opt/vpsqa/.env /opt/vpsqa/configs/smlq/config.json \
+  /opt/vpsqa/configs/vlooper/env /opt/vpsqa/configs/vlooper/squid.conf \
+  /opt/vpsqa/secrets/vault_ed25519
+cat /etc/cron.d/vpsqa-backup'
+```
+
+Ожидаемо: `postgres` healthy, `docker-socket-proxy` Up; `/opt/vpsqa` — git-клон;
+сервисы `docker`, `fail2ban`, `cron` активны; UFW разрешает только 22 и 9999;
+`configs/vlooper/env` — `0600`; `.env`, `config.json`, `squid.conf` и deploy-ключ на месте с
+режимами из [SECRETS.md](SECRETS.md). Каталог `backups` и `.env` принадлежат uid `10001`
+(пользователи контейнеров по соглашению стека).
+
+Локальные проверки перед пушем (без VPS): `make check`, `ansible-lint ansible/`,
+`squid -k parse` на `ansible/roles/files/files/squid.conf`, `git diff --check`.
 
 ## Шаг 8. Phase 0: контракт OpenCode на целевом хосте
 
@@ -135,22 +163,23 @@ ssh vpsqa 'ls -l /opt/vpsqa/secrets/'
 ssh vpsqa 'curl -fsSL https://raw.githubusercontent.com/ai-vibeqodez/vlooper/spike/opencode-contract/scripts/spike-opencode.sh -o /tmp/spike.sh && bash /tmp/spike.sh'
 ```
 
-Скрипт берёт ключ из `/opt/vpsqa/secrets/deepseek_api_key` (шаг 7), пинит `@opencode/cli@2.5.1`
-и печатает: видимые deepseek-модели, типы событий NDJSON, `cost`/`tokens`, продолжение сессии,
-поведение `SIGTERM`, работу `external_directory deny`, модель эскалации. Артефакты —
-`/tmp/oc-spike/*.log`. Ввод ключа не требуется, если шаг 7 выполнен.
+Скрипт берёт ключ из `/opt/vpsqa/secrets/deepseek_api_key` (шаг 5), пинит
+`@opencode/cli@2.5.1` и печатает: видимые deepseek-модели, типы событий NDJSON,
+`cost`/`tokens`, продолжение сессии, поведение `SIGTERM`, работу `external_directory deny`,
+модель эскалации. Артефакты — `/tmp/oc-spike/*.log`. Ввод ключа не требуется, если шаг 5
+выполнен.
 
 ## Шаг 9. Дальше по PLAN.md
 
 - 1.1–1.3 закрыты (2026-12-14): `.env.example`, `compose.yml` (`postgres` +
-  `docker-socket-proxy`), Makefile-цели, `db/init/` (4 роли и 4 базы);
-  локально `make check` зелёный.
-- 1.4 остаток — следующий шаг: роли `files`/`cron`/`compose`, клон репо на хост
-  через deploy key, материализация конфигов, fail2ban, бэкапы.
-- Phase 0 vlooper закрыт (2026-12-14): результат в vlooper `docs/OPENCODE-SPIKE.md`, SPEC §6 поправлен (PR #33). Дальше — Фазы 1+ vlooper.
+  `docker-socket-proxy`), Makefile-цели, `db/init/` (4 роли и 4 базы).
+- 1.4 реализован локально 2026-12-14 (роли `base`/`docker`/`ufw`/`files`/`cron`/`compose`,
+  полный `vault.example.yml`, `make deploy` с vault). Шаги 5–7 выше — его live-проверка;
+  до её выполнения шаг не отмечен `[x]`.
+- Дальше — 1.5 (первый подъём инфраструктуры) и Фазы 2–4.
 
 ## Если что-то упало
 
 1. Не править руками на сервере — это ломает воспроизводимость.
-2. Прислать `recap`/фрагмент с `fatal:` — правка идёт в роль, затем шаг 4 повторяется.
-3. Проверка после правки: шаги 4 и 5 (второй обязан дать `changed=0`).
+2. Прислать `recap`/фрагмент с `fatal:` — правка идёт в роль, затем шаг 5 повторяется.
+3. Проверка после правки: шаги 5 и 6 (второй обязан дать `changed=0`).

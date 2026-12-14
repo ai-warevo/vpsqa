@@ -1,12 +1,15 @@
 ---
-# Хост vpsqa: то, что нельзя выразить compose-файлом.
+# Хост vpsqa и стек: то, что нельзя выразить compose-файлом.
 # Идемпотентно: повторный прогон — changed=0. Все действия описаны здесь, руками на
-# сервер не ходим (см. README/docs/BOOTSTRAP.md).
-- name: vpsqa host
+# сервер не ходим (см. README/docs/RUNBOOK.md). Секреты и конфиги материализует
+# роль files из локального ansible-vault; без --ask-vault-pass прогон не пройдёт.
+- name: Vpsqa host and stack
   hosts: vpsqa
   gather_facts: true
   roles:
     - base
     - docker
-    - host
     - ufw
+    - files
+    - cron
+    - compose

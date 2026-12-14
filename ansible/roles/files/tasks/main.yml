@@ -1,0 +1,183 @@
+---
+# Материализует конфиги и секреты на хосте. Значения приходят только из
+# group_vars/all.yml и локального vault.yml; на хосте ничего не генерируется.
+# Роль не клонирует репозиторий: это делает compose, поэтому files можно
+# применять отдельно (make secrets).
+
+- name: Required vault variables are filled in
+  ansible.builtin.assert:
+    that:
+      - lookup('vars', item, default='__MISSING__') != '__MISSING__'
+      - lookup('vars', item, default='') | string | length > 0
+      - "'CHANGE_ME' not in (lookup('vars', item, default='') | string)"
+    fail_msg: "{{ item }} не заполнен в ansible-vault (make vault-edit)"
+    quiet: true
+  loop:
+    - telegram_owner_ids
+    - postgres_password
+    - smlq_db_password
+    - notekeeper_db_password
+    - vpsqa_db_password
+    - vlooper_db_password
+    - smlq_db_dsn
+    - vlooper_db_dsn
+    - smlq_telegram_api_id
+    - smlq_telegram_api_hash
+    - smlq_telegram_tdlib_db_key
+    - smlq_llm_endpoint
+    - smlq_llm_api_key
+    - smlq_llm_model
+    - smlq_embedding_endpoint
+    - smlq_embedding_api_key
+    - smlq_embedding_model
+    - smlq_embedding_dimension
+    - tg_bot_token
+    - ai_llm_url
+    - ai_api_key
+    - ai_llm_model
+    - ai_embed_url
+    - ai_embed_api_key
+    - ai_embed_model
+    - vault_repo_url
+    - vault_deploy_key
+    - aw_devops_bot_token
+    - tg_ws_proxy_secret
+    - tg_proxy_public_ip
+    - vlooper_tg_bot_token
+    - vlooper_gh_token_engineer
+    - vlooper_gh_token_reviewer
+    - deepseek_api_key
+    - vpsqa_deploy_key
+
+- name: Telegram owner ids are a non-empty integer list
+  ansible.builtin.assert:
+    that:
+      - telegram_owner_ids is sequence
+      - telegram_owner_ids is not string
+      - telegram_owner_ids | length > 0
+      - telegram_owner_ids | reject('integer') | list | length == 0
+      - telegram_owner_ids | min >= 1
+    fail_msg: "telegram_owner_ids должен быть непустым списком положительных чисел"
+    quiet: true
+
+- name: Smlq Telegram id and embedding dimension are positive integers
+  ansible.builtin.assert:
+    that:
+      - smlq_telegram_api_id | string is match('^[1-9][0-9]*$')
+      - smlq_embedding_dimension | string is match('^[1-9][0-9]*$')
+    fail_msg: "smlq_telegram_api_id и smlq_embedding_dimension должны быть положительными числами"
+    quiet: true
+
+- name: Smlq Telegram credentials have the expected format
+  ansible.builtin.assert:
+    that:
+      - smlq_telegram_api_hash is match('^[0-9a-fA-F]{32}$')
+      - smlq_telegram_tdlib_db_key is match('^[0-9a-fA-F]{32,}$')
+    fail_msg: "smlq_telegram_api_hash (32 hex) или smlq_telegram_tdlib_db_key (>= 32 hex) неверного формата"
+    quiet: true
+
+- name: Deploy keys are private keys
+  ansible.builtin.assert:
+    that:
+      - "'PRIVATE KEY' in vpsqa_deploy_key"
+      - "'PRIVATE KEY' in vault_deploy_key"
+    fail_msg: "vpsqa_deploy_key и vault_deploy_key должны содержать приватный ключ"
+    quiet: true
+
+- name: DB DSNs carry their passwords
+  ansible.builtin.assert:
+    that:
+      - smlq_db_dsn is match('^postgres(ql)?://')
+      - vlooper_db_dsn is match('^postgres(ql)?://')
+      - smlq_db_password in smlq_db_dsn
+      - vlooper_db_password in vlooper_db_dsn
+    fail_msg: "smlq_db_dsn/vlooper_db_dsn не содержат smlq_db_password/vlooper_db_password"
+    quiet: true
+
+- name: Vpsqa root and generated directories
+  ansible.builtin.file:
+    path: "/opt/vpsqa/{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "", owner: root, mode: "0755" }
+    - { path: configs, owner: root, mode: "0750" }
+    - { path: configs/smlq, owner: root, mode: "0750" }
+    - { path: configs/vlooper, owner: root, mode: "0750" }
+    - { path: secrets, owner: root, mode: "0700" }
+    - { path: vault, owner: "10001", mode: "0750" }
+    - { path: backups, owner: "10001", mode: "0700" }
+  loop_control:
+    label: "{{ item.path or '.' }}"
+
+- name: Root SSH directory for the repository deploy key
+  ansible.builtin.file:
+    path: /root/.ssh
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Read-only deploy key for the vpsqa repository
+  ansible.builtin.copy:
+    dest: /root/.ssh/vpsqa_deploy_ed25519
+    content: "{{ vpsqa_deploy_key | trim }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Deploy key for the private vault repository
+  ansible.builtin.copy:
+    dest: /opt/vpsqa/secrets/vault_ed25519
+    content: "{{ vault_deploy_key | trim }}\n"
+    owner: "10001"
+    group: "10001"
+    mode: "0600"
+  no_log: true
+
+- name: DeepSeek key file for the OpenCode probe
+  ansible.builtin.copy:
+    dest: /opt/vpsqa/secrets/deepseek_api_key
+    content: "{{ deepseek_api_key | trim }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Environment for compose, notekeeper and aw_devops_bot
+  ansible.builtin.template:
+    src: env.j2
+    dest: /opt/vpsqa/.env
+    owner: "10001"
+    group: "10001"
+    mode: "0600"
+  no_log: true
+
+- name: Smlq_sfw native config
+  ansible.builtin.template:
+    src: smlq-config.json.j2
+    dest: /opt/vpsqa/configs/smlq/config.json
+    owner: "10001"
+    group: "10001"
+    mode: "0600"
+  no_log: true
+
+- name: Vlooper native environment file
+  ansible.builtin.template:
+    src: vlooper-env.j2
+    dest: /opt/vpsqa/configs/vlooper/env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Vlooper-egress squid allowlist
+  ansible.builtin.copy:
+    src: squid.conf
+    dest: /opt/vpsqa/configs/vlooper/squid.conf
+    owner: root
+    group: root
+    mode: "0644"

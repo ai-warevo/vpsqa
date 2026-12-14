@@ -44,7 +44,7 @@ cd ansible && ansible-playbook --syntax-check site.yml secrets.yml
 cat <<'EOF'
 
 Готово. Дальше:
-  make provision HOST=vpsqa              # хост: пакеты, docker, ufw, каталоги
-  make vault-new                         # один раз: секреты в ansible-vault
-  make secrets HOST=vpsqa ARGS=--ask-vault-pass
+  make vault-new                         # один раз, если vault.yml ещё нет
+  make vault-edit                        # вписать все ключи из vault.example.yml
+  make deploy HOST=vpsqa                 # хост + код + секреты + compose (спросит пароль vault)
 EOF

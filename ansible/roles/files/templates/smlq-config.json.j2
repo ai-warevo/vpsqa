@@ -1,0 +1,25 @@
+{
+  "telegram": {
+    "api_id": {{ smlq_telegram_api_id | int }},
+    "api_hash": {{ smlq_telegram_api_hash | to_json }},
+    "tdlib_db_key": {{ smlq_telegram_tdlib_db_key | to_json }},
+    "husband_user_id": {{ telegram_owner_ids[0] | int }},
+    "proxy": ""
+  },
+  "llm": {
+    "endpoint": {{ smlq_llm_endpoint | to_json }},
+    "api_key": {{ smlq_llm_api_key | to_json }},
+    "model": {{ smlq_llm_model | to_json }},
+    "embedding_endpoint": {{ smlq_embedding_endpoint | to_json }},
+    "embedding_api_key": {{ smlq_embedding_api_key | to_json }},
+    "embedding_model": {{ smlq_embedding_model | to_json }},
+    "embedding_dimension": {{ smlq_embedding_dimension | int }}
+  },
+  "storage": {
+    "dsn": {{ smlq_db_dsn | to_json }}
+  },
+  "logging": {
+    "file": "/var/lib/smlq/smlq_sfw.log"
+  },
+  "metrics_bind": "0.0.0.0:9090"
+}

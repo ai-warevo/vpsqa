@@ -18,9 +18,9 @@ export ANSIBLE_LOCAL_TEMP ?= /tmp/ansible-tmp
 
 help:
 	@echo "make setup                     один раз: поставить ansible-core и коллекции"
-	@echo "make provision HOST=vpsqa      привести хост к состоянию из ansible/site.yml"
-	@echo "make deploy HOST=vpsqa         алиас provision: хост + compose"
-	@echo "make secrets HOST=vpsqa ARGS=--ask-vault-pass   материализовать секреты из vault"
+	@echo "make deploy HOST=vpsqa         хост + код + секреты + compose (спросит пароль vault)"
+	@echo "make provision HOST=vpsqa      алиас deploy"
+	@echo "make secrets HOST=vpsqa ARGS=--ask-vault-pass   перематериализовать секреты/конфиги"
 	@echo "make vault-new | vault-edit | vault-view        локальный vault.yml (вне git): создать/править/посмотреть"
 	@echo "make up | down | ps | logs     локальный docker compose (ENV_FILE, ARGS для logs)"
 	@echo "make pull                      обновить образы compose"
@@ -36,17 +36,17 @@ deps:
 	cd ansible && $(GALAXY) collection install -r requirements.yml
 
 inventory:
-	@test -n "$(HOST)" || { echo "usage: make provision HOST=<vpsqa|ip>"; exit 1; }
+	@test -n "$(HOST)" || { echo "usage: make deploy HOST=<vpsqa|ip>"; exit 1; }
 	@printf '[vpsqa]\nvpsqa ansible_host=%s ansible_user=root %s\n' "$(HOST)" "$(if $(KEY),ansible_ssh_private_key_file=$(KEY),)" > ansible/inventory.ini
 	@echo "ansible/inventory.ini -> vpsqa $(HOST)"
 
 syntax:
 	cd ansible && $(ANSIBLE) --syntax-check site.yml secrets.yml
 
-provision: inventory
-	cd ansible && $(ANSIBLE) site.yml $(ASK) $(ARGS)
+deploy: inventory
+	cd ansible && $(ANSIBLE) -i inventory.ini site.yml --ask-vault-pass $(ASK) $(ARGS)
 
-deploy: provision
+provision: deploy
 
 up:
 	$(COMPOSE) --env-file $(ENV_FILE) up -d

@@ -1,0 +1,47 @@
+---
+# Не-секретные переменные, общие для всех хостов. Токены, пароли, DSN,
+# API-адреса/модели, deploy-ключи и прочие значения конкретного VPS — в
+# локальном ansible/group_vars/all/vault.yml (шаблон — vault.example.yml).
+vpsqa_repo_url: "git@github.com:ai-warevo/vpsqa.git"
+vpsqa_repo_version: "main"
+
+# Пины образов (голые semver) для .env; бот при деплое/откате передаёт override версии через env процесса.
+smlq_version: "1.6.0"
+notekeeper_version: "0.1.0"
+vlooper_version: "2.0.0"
+
+tz: "Asia/Krasnoyarsk"
+tg_proxy_port: 9999
+
+# Пути и лимиты из SPEC §6/§8 — одинаковы для любого хоста стека.
+vault_host_path: "/opt/vpsqa/vault"
+vault_ssh_key_path: "/opt/vpsqa/secrets/vault_ed25519"
+vault_git_sync_interval_sec: 300
+
+# vlooper: публичные логины/org и не-секретный runtime из SPEC vlooper §17.
+vlooper_org: "ai-warevo"
+vlooper_owner_login: "loktionov129"
+vlooper_bot_login: "ai-vibeqodez"
+vlooper_reviewer_login: "senior-architect"
+vlooper_repos_path: "repos.yaml"
+vlooper_data_dir: "/data"
+vlooper_workspace_dir: "/data/workspaces"
+vlooper_http_port: 8090
+vlooper_log_level: "INFO"
+vlooper_model_default: "deepseek/deepseek-flash#high"
+vlooper_model_escalated: "deepseek/deepseek-v4-pro#high"
+vlooper_max_minutes: 90
+vlooper_max_steps: 60
+vlooper_max_minutes_without_progress: 20
+vlooper_max_steps_without_progress: 25
+vlooper_max_repeated_tool_input: 3
+vlooper_max_same_failure: 2
+vlooper_max_fix_rounds: 3
+vlooper_max_review_rounds: 3
+vlooper_max_tokens: 3000000
+vlooper_check_timeout: 900
+vlooper_poll_interval: 60
+vlooper_digest_times: "09:00,21:00"
+vlooper_http_proxy: "http://vlooper-egress:3128"
+vlooper_https_proxy: "http://vlooper-egress:3128"
+vlooper_no_proxy: ""

@@ -9,15 +9,15 @@
 
 | Что | Где |
 | --- | --- |
-| Значения секретов | локальный `ansible/group_vars/all/vault.yml`, зашифрован ansible-vault, в `.gitignore` |
+| Значения секретов и адресов | локальный `ansible/group_vars/all/vault.yml`, зашифрован ansible-vault, в `.gitignore` |
 | Схема ключей | `ansible/group_vars/all/vault.example.yml` с `CHANGE_ME`, коммитится |
-| Пароль vault | менеджер паролей владельца, вводится руками при `make vault-*` и `--ask-vault-pass` |
-| Материализованные файлы на хосте | `/opt/vpsqa/secrets/*`, `root:root 0600` |
-| Конфиги сервисов с секретами | `/opt/vpsqa/configs/*`, права по SPEC §6 |
+| Пароль vault | менеджер паролей владельца, вводится руками при `make vault-*` и `make deploy` |
+| Не-секретные константы | `ansible/group_vars/all.yml` (версии, пути, логины, лимиты vlooper) |
+| Материализованные файлы на хосте | `/opt/vpsqa/.env`, `/opt/vpsqa/configs/**`, `/opt/vpsqa/secrets/**`, `/root/.ssh/vpsqa_deploy_ed25519` |
 
-`vault.example.yml` лежит в `group_vars/all`, поэтому Ansible загружает его как
-переменные с плейсхолдерами. Реальный `vault.yml` сортируется после него и перекрывает
-значения; без `vault.yml` плейбук `ansible/secrets.yml` падает на `CHANGE_ME`.
+`vault.example.yml` лежит рядом с `vault.yml` и подхватывается Ansible как переменные с
+плейсхолдерами. Реальный `vault.yml` перекрывает значения; если ключ не заполнен,
+роль `files` падает на `CHANGE_ME` до записи файлов.
 
 ## Создать / поправить
 
@@ -30,36 +30,69 @@ make vault-view    # посмотреть (спросит пароль vault)
 `make vault-new` не перезаписывает существующий `vault.yml`. Пароль vault безвозвратно
 восстановить нельзя — он хранится в менеджере паролей владельца.
 
-Внутри — плоский YAML:
+Внутри — плоский YAML по ключам `vault.example.yml`:
 
-```yaml
-deepseek_api_key: "sk-..."
+- `telegram_owner_ids` — список Telegram user id владельца (первый id является
+  `ADMIN_TG_ID`, `TG_CHAT_ID` vlooper и `husband_user_id` smlq).
+- Пароли PostgreSQL и два DSN: `smlq_db_dsn`, `vlooper_db_dsn`. Пароль внутри DSN
+  должен совпадать с `smlq_db_password` / `vlooper_db_password`; роль `files` проверяет
+  это литерально. Используйте URL-безопасные пароли (например, `openssl rand -hex 32`),
+  иначе символы вроде `@`, `/`, `#` придётся percent-кодировать в DSN.
+- Секреты smlq (Telegram API, LLM/embedding), notekeeper, `aw_devops_bot`,
+  `tg-ws-proxy`, vlooper (Telegram, оба GitHub-токена, ключ DeepSeek).
+- Два приватных deploy-ключа:
+  - `vpsqa_deploy_key` — read-only deploy key репозитория `ai-warevo/vpsqa`; плейбук
+    кладёт его в `/root/.ssh/vpsqa_deploy_ed25519` и им роль `compose` тянет код.
+  - `vault_deploy_key` — deploy key приватного vault-репозитория notekeeper; плейбук
+    кладёт его в `/opt/vpsqa/secrets/vault_ed25519`.
+
+Deploy-ключи создаются владельцем один раз на control-машине (приватная часть — только
+в vault, публичная — в настройках репозитория GitHub):
+
+```bash
+ssh-keygen -t ed25519 -N "" -C "vpsqa-deploy" -f ~/.ssh/vpsqa_deploy_ed25519
+ssh-keygen -t ed25519 -N "" -C "vault-deploy" -f ~/.ssh/vault_deploy_ed25519
 ```
+
+Публичный `vpsqa_deploy_ed25519.pub` — в Deploy keys репозитория `ai-warevo/vpsqa` с
+read-only. Публичный `vault_deploy_ed25519.pub` — в Deploy keys приватного vault-репозитория
+с правом записи. Приватные ключи вставляются в `vpsqa_deploy_key` и `vault_deploy_key`
+через `make vault-edit`.
 
 ## Материализовать на хост
 
 ```bash
-make secrets HOST=vpsqa ARGS=--ask-vault-pass
+make deploy HOST=vpsqa                    # полный прогон: хост + репозиторий + секреты + compose
+make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только секреты/конфиги (роль files, без git/compose)
 ```
 
-Кладёт `/opt/vpsqa/secrets/deepseek_api_key` (0600) и ничего не печатает в вывод
-(`no_log`). Проверка без раскрытия значения:
+Роль `files` пишет только после проверок:
+
+| Файл | Режим | Владелец | Кто читает |
+| --- | --- | --- | --- |
+| `/opt/vpsqa/.env` | 0600 | 10001:10001 | compose (root), `aw_devops_bot` (uid 10001) |
+| `/opt/vpsqa/configs/smlq/config.json` | 0600 | 10001:10001 | `smlq_sfw` (uid 10001) |
+| `/opt/vpsqa/configs/vlooper/env` | 0600 | root | compose `env_file` |
+| `/opt/vpsqa/configs/vlooper/squid.conf` | 0644 | root | `vlooper-egress` |
+| `/opt/vpsqa/secrets/vault_ed25519` | 0600 | 10001:10001 | `notekeeper-mcp` |
+| `/opt/vpsqa/secrets/deepseek_api_key` | 0600 | root | OpenCode probe (RUNBOOK шаг 8) |
+| `/root/.ssh/vpsqa_deploy_ed25519` | 0600 | root | git в роли `compose` |
+
+`vault_deploy_key`, `vpsqa_deploy_key` и `deepseek_api_key` пишутся с `no_log`; значения не печатаются.
+Каталоги: `/opt/vpsqa/secrets` — 0700 root, `/opt/vpsqa/backups` — 0700 uid 10001,
+`/opt/vpsqa/vault` — 0750 uid 10001 (uid образа notekeeper, SPEC §6).
+
+Проверка без раскрытия значений:
 
 ```bash
-ssh vpsqa 'ls -l /opt/vpsqa/secrets/'
+ssh vpsqa 'ls -l /opt/vpsqa/secrets /opt/vpsqa/configs/vlooper'
 ```
-
-## Что ещё сюда попадёт (SPEC §8)
-
-`TG_BOT_TOKEN`, `TG_ALLOWED_USER_IDS`, `GH_TOKEN_ENGINEER`, `GH_TOKEN_REVIEWER`,
-пароли БД (`SMLQ_DB_PASSWORD`, `VLOOPER_DB_PASSWORD`, …), секрет `tg-ws-proxy`.
-Добавляются в `vault.example.yml` (имя ключа) и в `vault.yml` (значение), материализуются
-расширением `ansible/secrets.yml`.
 
 ## Чего не делаем
 
 - Не коммитим `vault.yml` — ни plaintext, ни шифртекст: он в `.gitignore`. В git меняется
   только `vault.example.yml` с плейсхолдерами.
 - Не передаём значения в чат, PR, коммиты и issue — ни полностью, ни частями.
-- Не генерируем секреты на хосте «на месте»: источник один — vault.
+- Не генерируем секреты на хосте «на месте»: источник один — vault. `telegram_owner_ids`
+  лишь раскладывается в разные форматы файлов.
 - Не храним пароль vault в репо, на VPS, в CI и в переменных окружения сервисов.

@@ -14,14 +14,17 @@
 ## Хост
 
 ```bash
-make setup                                 # один раз: ansible-core + коллекции
-make provision HOST=vpsqa                   # ключ берётся из ~/.ssh/config
-make vault-new                              # один раз: локальный зашифрованный vault.yml (вне git) из шаблона
-make vault-edit                             # вписать значения вместо CHANGE_ME
-make secrets HOST=vpsqa ARGS=--ask-vault-pass
+make setup                                 # один раз: ansible-core + community.general
+make vault-new                             # один раз: локальный зашифрованный vault.yml (вне git) из шаблона
+make vault-edit                            # вписать все значения вместо CHANGE_ME
+make deploy HOST=vpsqa                     # хост + код + секреты + compose; спросит пароль vault
+make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только перематериализовать секреты/конфиги
 ```
 
-Повторный прогон идемпотентен (`changed=0`) — это и есть проверка, что хост не разъехался с кодом.
+`make deploy` сам материализует `.env`/`configs/`, клонирует репозиторий в `/opt/vpsqa` и
+поднимает compose. Повторный прогон идемпотентен (`changed=0`) — это и есть проверка, что
+хост не разъехался с кодом. `make provision` — алиас `make deploy`. Подробности —
+[docs/RUNBOOK.md](docs/RUNBOOK.md).
 
 ## Compose
 
@@ -40,6 +43,6 @@ make down
 `ALLOW_*`, `DELETE` и `ALLOW_LOGS` описаны в `compose.yml`; после мержа PR вернуть
 релизный тег.
 
-Статус: плейбук хоста (`base`, `docker`, `host`, `ufw`) и шаги 1.1–1.3 (`README.md`,
-`AGENTS.md`, `.env.example`, `compose.yml`, `Makefile`, `db/init/`). Остаток 1.4, бот и
-бэкапы — следующие шаги PLAN.md.
+Статус: шаги 1.1–1.3 закрыты; 1.4 (роли `base`/`docker`/`ufw`/`files`/`cron`/`compose`,
+полный `vault.example.yml`, `make deploy`) реализован локально, live-прогон — шаги 5–7
+[docs/RUNBOOK.md](docs/RUNBOOK.md). Дальше — 1.5, бот и бэкапы по PLAN.md.

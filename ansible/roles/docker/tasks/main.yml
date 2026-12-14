@@ -1,18 +1,18 @@
 ---
-- name: keyrings dir
+- name: Docker keyrings directory
   ansible.builtin.file:
     path: /etc/apt/keyrings
     state: directory
     mode: "0755"
 
-- name: docker gpg key
+- name: Docker GPG key
   ansible.builtin.get_url:
     url: https://download.docker.com/linux/ubuntu/gpg
     dest: /etc/apt/keyrings/docker.asc
     mode: "0644"
     force: false
 
-- name: docker apt repo
+- name: Docker apt repository
   ansible.builtin.copy:
     dest: /etc/apt/sources.list.d/docker.list
     mode: "0644"
@@ -20,14 +20,12 @@
       deb [arch={{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}
       signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu
       {{ ansible_distribution_release }} stable
-  register: docker_repo
+  notify: Update apt cache
 
-- name: apt cache after repo change
-  ansible.builtin.apt:
-    update_cache: true
-  when: docker_repo is changed
+- name: Apply the apt cache handler before installing Docker
+  ansible.builtin.meta: flush_handlers
 
-- name: docker packages
+- name: Docker packages
   ansible.builtin.apt:
     name:
       - docker-ce
@@ -37,35 +35,42 @@
       - docker-compose-plugin
     state: present
 
-- name: daemon.json (log rotation, иначе логи съедят диск)
+- name: Docker daemon configuration
   ansible.builtin.copy:
     dest: /etc/docker/daemon.json
+    owner: root
+    group: root
     mode: "0644"
     content: |
       {
         "log-driver": "json-file",
         "log-opts": { "max-size": "10m", "max-file": "3" }
       }
-  notify: restart docker
+  notify: Restart docker
 
-- name: docker service
+- name: Docker service
   ansible.builtin.systemd:
     name: docker
     enabled: true
     state: started
 
-- name: verify hello-world
-  ansible.builtin.command: docker run --rm hello-world
+- name: Verify hello-world
+  ansible.builtin.command:
+    cmd: docker run --rm hello-world
   changed_when: false
-  register: hello
 
-- name: verify compose
-  ansible.builtin.command: docker compose version
+- name: Verify docker compose
+  ansible.builtin.command:
+    cmd: docker compose version
   changed_when: false
-  register: compose
+  register: docker_compose
 
-- name: docker versions
+- name: Docker versions
   ansible.builtin.debug:
     msg:
-      - "{{ compose.stdout }}"
+      - "{{ docker_compose.stdout }}"
       - "{{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_release'] }}"
+
+# The next role starts containers: apply a pending daemon.json restart first.
+- name: Apply Docker handlers before starting the stack
+  ansible.builtin.meta: flush_handlers

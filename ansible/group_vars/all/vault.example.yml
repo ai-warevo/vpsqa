@@ -1,5 +1,64 @@
-# Шаблон секретов. В git лежит только он, без реальных значений.
+# Шаблон секретов и значений конкретного VPS. В git лежит только он, без реальных значений.
 # `make vault-new` копирует его в локальный vault.yml и шифрует ansible-vault.
 # vault.yml в git не попадает даже шифртекстом: он в .gitignore и живёт только
 # на control-машине владельца. Значения вписываются через `make vault-edit`.
+#
+# Плейбук files материализует из этих ключей:
+#   /opt/vpsqa/.env, /opt/vpsqa/configs/smlq/config.json,
+#   /opt/vpsqa/configs/vlooper/env, /opt/vpsqa/secrets/{deepseek_api_key,vault_ed25519}.
+# Он падает, пока в vault.yml остался CHANGE_ME.
+
+# Владелец в Telegram. Список: notekeeper получает его JSON-массивом, vlooper —
+# через запятую. Первый id используется как ADMIN_TG_ID, TG_CHAT_ID vlooper и
+# husband_user_id в smlq.
+telegram_owner_ids:
+  - CHANGE_ME
+
+# PostgreSQL (SPEC §7). DSN должны содержать тот же пароль, что и *_db_password;
+# плейбук проверяет это и падает при расхождении.
+postgres_password: "CHANGE_ME"
+smlq_db_password: "CHANGE_ME"
+notekeeper_db_password: "CHANGE_ME"
+vpsqa_db_password: "CHANGE_ME"
+vlooper_db_password: "CHANGE_ME"
+smlq_db_dsn: "postgresql://smlq_user:CHANGE_ME@postgres:5432/smlq_db"
+vlooper_db_dsn: "postgresql://vlooper_user:CHANGE_ME@postgres:5432/vlooper_db"
+
+# smlq_sfw: Telegram-аккаунт и внешний LLM/embedding API (S1–S3).
+smlq_telegram_api_id: "CHANGE_ME"
+smlq_telegram_api_hash: "CHANGE_ME"
+smlq_telegram_tdlib_db_key: "CHANGE_ME"
+smlq_llm_endpoint: "CHANGE_ME"
+smlq_llm_api_key: "CHANGE_ME"
+smlq_llm_model: "CHANGE_ME"
+smlq_embedding_endpoint: "CHANGE_ME"
+smlq_embedding_api_key: "CHANGE_ME"
+smlq_embedding_model: "CHANGE_ME"
+smlq_embedding_dimension: "CHANGE_ME"
+
+# notekeeper (N1–N8).
+tg_bot_token: "CHANGE_ME"
+ai_llm_url: "CHANGE_ME"
+ai_api_key: "CHANGE_ME"
+ai_llm_model: "CHANGE_ME"
+ai_embed_url: "CHANGE_ME"
+ai_embed_api_key: "CHANGE_ME"
+ai_embed_model: "CHANGE_ME"
+vault_repo_url: "CHANGE_ME"
+vault_deploy_key: "CHANGE_ME"
+
+# aw_devops_bot.
+aw_devops_bot_token: "CHANGE_ME"
+
+# tg-ws-proxy.
+tg_ws_proxy_secret: "CHANGE_ME"
+tg_proxy_public_ip: "CHANGE_ME"
+
+# vlooper: отдельный Telegram-бот, GitHub-токены и ключ DeepSeek (SPEC §8).
+vlooper_tg_bot_token: "CHANGE_ME"
+vlooper_gh_token_engineer: "CHANGE_ME"
+vlooper_gh_token_reviewer: "CHANGE_ME"
 deepseek_api_key: "CHANGE_ME"
+
+# Read-only deploy key для клонирования ai-warevo/vpsqa на хост.
+vpsqa_deploy_key: "CHANGE_ME"

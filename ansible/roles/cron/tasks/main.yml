@@ -1,0 +1,26 @@
+---
+- name: Install cron
+  ansible.builtin.apt:
+    name: cron
+    state: present
+
+- name: Cron service
+  ansible.builtin.systemd:
+    name: cron
+    enabled: true
+    state: started
+
+# The host timezone is Asia/Krasnoyarsk (base role), so this is 04:00 local time.
+# Until Phase 4.1 adds backup/backup.sh, the guard keeps cron quiet.
+- name: Daily backup cron job
+  ansible.builtin.copy:
+    dest: /etc/cron.d/vpsqa-backup
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # vpsqa daily backup (SPEC §10). Host timezone: Asia/Krasnoyarsk.
+      SHELL=/bin/sh
+      PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      MAILTO=""
+      0 4 * * * root test -x /opt/vpsqa/backup/backup.sh && /opt/vpsqa/backup/backup.sh >> /var/log/vpsqa-backup.log 2>&1

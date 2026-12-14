@@ -1,10 +1,10 @@
 ---
-- name: apt cache
+- name: Update apt cache
   ansible.builtin.apt:
     update_cache: true
     cache_valid_time: 3600
 
-- name: base packages
+- name: Base packages
   ansible.builtin.apt:
     name:
       - ca-certificates
@@ -15,56 +15,78 @@
       - jq
       - make
       - unzip
+      # fail2ban with the systemd journal backend for the SSH jail.
+      - fail2ban
+      - python3-systemd
     state: present
 
-- name: timezone
+- name: Timezone
   community.general.timezone:
     name: Asia/Krasnoyarsk
 
 # --- swap: 16 GiB RAM мало для vlooper с OpenCode и тестами ---
 
-- name: active swap
+- name: Active swap
   ansible.builtin.command: swapon --show=NAME --noheadings
-  register: swap_active
+  register: base_swap_active
   changed_when: false
   check_mode: false
 
-- name: swapfile stat
+- name: Swapfile stat
   ansible.builtin.stat:
     path: /swapfile-extra
-  register: swapfile
+  register: base_swapfile
 
-- name: allocate 4G swapfile
+- name: Allocate 4G swapfile
   ansible.builtin.command:
     cmd: fallocate -l 4G /swapfile-extra
-  when: not swapfile.stat.exists
+  when: not base_swapfile.stat.exists
+  changed_when: true
 
-- name: swapfile permissions
+- name: Swapfile permissions
   ansible.builtin.file:
     path: /swapfile-extra
     owner: root
     group: root
     mode: "0600"
 
-- name: enable swapfile
+- name: Enable swapfile
   ansible.builtin.shell:
     cmd: mkswap /swapfile-extra && swapon /swapfile-extra
-  when: "'/swapfile-extra' not in swap_active.stdout"
+  when: "'/swapfile-extra' not in base_swap_active.stdout"
+  changed_when: true
 
-- name: swap in fstab
+- name: Swap in fstab
   ansible.builtin.lineinfile:
     path: /etc/fstab
     line: /swapfile-extra none swap sw 0 0
     state: present
 
-- name: swappiness
+- name: Swappiness
   ansible.builtin.copy:
     dest: /etc/sysctl.d/99-swap.conf
     mode: "0644"
     content: |
       vm.swappiness=10
-  register: swappiness
+  notify: Apply sysctl settings
 
-- name: apply sysctl
-  ansible.builtin.command: sysctl --system
-  when: swappiness is changed
+- name: Fail2ban service
+  ansible.builtin.systemd:
+    name: fail2ban
+    enabled: true
+    state: started
+
+- name: Fail2ban SSH jail
+  ansible.builtin.copy:
+    dest: /etc/fail2ban/jail.d/vpsqa-sshd.local
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [sshd]
+      enabled = true
+      backend = systemd
+      maxretry = 5
+      findtime = 10m
+      bantime = 1h
+  notify: Restart fail2ban

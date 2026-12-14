@@ -43,13 +43,13 @@ ssh vpsqa 'nproc; free -h | head -2; . /etc/os-release && echo "$PRETTY_NAME"'
 
 ```bash
 make deps                                  # один раз: community.general
-make provision HOST=vpsqa                  # без -k: ключ найдётся по алиасу
+make deploy HOST=vpsqa                     # без -k: ключ найдётся по алиасу; спросит пароль vault
 ```
 
 Если алиаса нет:
 
 ```bash
-make provision HOST=<IP> KEY=~/.ssh/id_ed25519_vpsqa
+make deploy HOST=<IP> KEY=~/.ssh/id_ed25519_vpsqa
 ```
 
 Повторный прогон обязан дать `changed=0` — это проверка, что хост не разъехался с кодом.
@@ -88,4 +88,3 @@ ssh vpsqa "sed -i '\|$(ssh-keygen -yf ~/.ssh/id_ed25519_vpsqa) |d' ~/.ssh/author
 
 - sshd hardening (`PasswordAuthentication no`, `PermitRootLogin prohibit-password`) — только
   после того, как ключевой доступ подтверждён на живой машине, иначе риск потерять доступ.
-- fail2ban на 22/tcp — роль `ufw` закрывает всё, кроме 22; fail2ban добавляется в 1.4.
