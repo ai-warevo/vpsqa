@@ -10,9 +10,9 @@
 
 ## Фаза 0 — внешние зависимости (параллельно, блокируют Фазы 2–3)
 
-- [x] **0.1. VPS получен и доступен.** (куплен 2026-12-14: **AdminVPS Pro**, Амстердам; проверено 2026-12-14: 8 vCPU, 15 GiB RAM, 158 GiB, KVM, исходящие достижимы: tg 302, ds 401, gh 200)
-  Исполнитель: ты. AdminVPS Pro: 8 vCPU / 16 ГБ / 160 ГБ NVMe, KVM, IPv4, Ubuntu 24.04/26.04, оплата RUB.
-  *Проверка:* `ssh root@<VPS_IP>`; `nproc`=8, `free -h`≈16, `df -h /`≈160, `systemd-detect-virt`=kvm; IPv4 есть; в панели включены бэкапы; входящие 22 и 9999 открыты; исходящие к `api.telegram.org`, `api.deepseek.com`, `github.com` — 200.
+- [x] **0.1. VPS получен и доступен.** Куплен 2026-12-14; провайдер, площадка, железо, порты, результаты проверки и альтернативы — [docs/HOSTING.md](docs/HOSTING.md).
+  Исполнитель: ты.
+  *Проверка:* `ssh root@<VPS_IP>`; параметры хоста, порты и исходящие — по [docs/HOSTING.md](docs/HOSTING.md); бэкапы провайдера включены.
 - [ ] **0.2. smlq_sfw: задачи S1–S3** (PG-бэкенд, `llm.api_key`, prod-конфиг под внешний API) — в соседнем репо.
   *Проверка:* релиз smlq_sfw в GHCR с этими изменениями (`ghcr.io/ai-warevo/smlq_sfw:<новый VERSION>`), `/metrics` отдаёт `storage_*`-гейджи, `config.prod.json.example` содержит `storage.dsn` и `api_key`.
 - [ ] **0.3. notekeeper: задачи N1–N8** — контракт в SPEC §13, промпт агенту — из SPEC, не из истории чата.

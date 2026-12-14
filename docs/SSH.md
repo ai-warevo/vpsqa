@@ -35,7 +35,7 @@ chmod 600 ~/.ssh/config
 ssh vpsqa 'nproc; free -h | head -2; . /etc/os-release && echo "$PRETTY_NAME"'
 ```
 
-Ожидаемо: 8 vCPU, ~15 GiB RAM, swap 4.5 GiB, `Ubuntu 26.04 LTS`.
+Ожидаемо: параметры из [HOSTING.md](HOSTING.md).
 
 ## 2. Как этим пользуется Ansible
 

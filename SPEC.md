@@ -14,14 +14,14 @@
 
 ## 2. Хост и топология
 
-- VPS: **Европа**, **AdminVPS Pro** — 8 vCPU / **16 ГБ** RAM / **160 ГБ** NVMe, Амстердам (NL), KVM, IPv4, **Ubuntu 24.04/26.04 LTS**, без GPU. Минимум по контракту — 4 vCPU / 16 ГБ / 100 ГБ; 16 ГБ — под vlooper с OpenCode и тестами, 8 ГБ для стека мало. **Оплата — в рублях**. Провайдер по умолчанию блокирует 23, 24, 25, 2525, 387, 465, 587/tcp и 5060/udp (SMTP/SIP); 22 и 9999 открыты, почту стек не отправляет.
+- VPS: текущие провайдер, площадка, железо и альтернативы — [docs/HOSTING.md](docs/HOSTING.md). Контрактный минимум — 4 vCPU / **16 ГБ** RAM / 100 ГБ; 16 ГБ — под vlooper с OpenCode и тестами, 8 ГБ для стека мало. Поддержаны **Ubuntu 24.04/26.04 LTS** amd64, KVM, IPv4, без GPU. Нужны 22/tcp (SSH) и 9999/tcp (tg-ws-proxy); SMTP/SIP стек не использует.
 - Provisioning: `ansible-playbook ansible/site.yml` с control-машины (ноутбук) по SSH; поддержаны Ubuntu LTS 24.04/26.04 amd64; повторный прогон — `no-op` (идемпотентность), любая другая машина = новый `inventory` + тот же плейбук.
 - Ресурсный бюджет (оценка, уточняется в Phase 8): лимиты контейнеров ≈ 8.8 ГиБ; ожидаемый пик при одной задаче vlooper ≈ 5.5–6 ГиБ в контейнерах + ~0.7 ГиБ хост; на 16 ГиБ остаётся 8–9 ГиБ под page cache, на 8 ГиБ сумма лимитов и хост уже не помещаются. Диск: ОС+образы+кэш ≈ 10–13 ГиБ, данные/логи/воркспейсы/бэкапы — переменная; 100 ГиБ минимум, 200+ предпочтительно. Swap 4 ГиБ — страховка, не замена RAM.
 - Один Docker Engine, один compose-проект `name: vpsqa`.
 - Четыре сети: `vpsqa_net` — весь стек, **ноль published-портов**; `tgws_net` — только `tg-ws-proxy` (изолирован от стека); `vlooper_net` (`internal: true`) — только `vlooper`, без прямого выхода наружу; `egress_net` — обычный bridge только для `vlooper-egress` (выход в интернет, доступа к стеку нет).
 - Агент vlooper выходит в интернет **только** через `vlooper-egress` (HTTP-прокси с allowlist доменов); `postgres` (только для `vlooper_db`), `aw_devops_bot` и `prometheus` подключены к `vlooper_net` вторыми сетями — БД, health и scrape.
 - Наружу: **22/tcp (SSH)** и **9999/tcp (tg-ws-proxy)** — единственный published-порт compose.
-- Боты ходят в Telegram **напрямую** (Европа; «пока» — путь расширения в §11).
+- Боты ходят в Telegram **напрямую** («пока» — путь расширения в §11).
 - Внешние зависимости: Telegram API (исходящий), внешний LLM API (chat — vlooper/smlq/notekeeper, embeddings — smlq/notekeeper), GitHub API и GHCR (ветки/PR vlooper, образы), приватный vault-репо (SSH deploy key RW).
 
 ```
@@ -89,8 +89,6 @@
 | 8080 | notekeeper-bot (/health + /metrics, задача N8) | нет |
 | 8090 | vlooper (/health + /metrics) | нет |
 | 1443 | tg-ws-proxy (внутренний listen) | нет (наружу через 9999) |
-
-AdminVPS блокирует 23/24/25/2525/387/465/587 tcp и 5060 udp; 22 и 9999 открыты. Стек SMTP/SIP не использует.
 
 ## 4. Контракты сервисов (compose.yml, `name: vpsqa`)
 
