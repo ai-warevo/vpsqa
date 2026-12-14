@@ -35,8 +35,8 @@ managed manually by the human operator with `ansible-vault`.
 
 ## 3. No direct VPS execution
 
-Agents work strictly on local repository files (`deploy/`/`compose.yml`, `ansible/*`,
-`Makefile`, `scripts/`, `docs/`) and local dry-run checks. Allowed local checks include
+Agents work strictly on local repository files (`ansible/*`, `Makefile`,
+`scripts/`, `docs/`, and local deployment manifests) and local dry-run checks. Allowed local checks include
 `ansible-lint`, `ansible-playbook --syntax-check`, `make syntax`, and
 `docker compose config -q`.
 
