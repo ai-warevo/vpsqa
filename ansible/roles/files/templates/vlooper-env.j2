@@ -17,13 +17,11 @@ BOT_LOGIN={{ vlooper_bot_login }}
 REVIEWER_LOGIN={{ vlooper_reviewer_login }}
 REPOS_PATH={{ vlooper_repos_path }}
 
-# Model provider / OpenCode
+# Model provider keys (providers.yaml references these env names)
 DEEPSEEK_API_KEY={{ deepseek_api_key }}
-MODEL_API_KEY={{ vlooper_model_api_key }}
-MODEL_BASE_URL={{ vlooper_model_base_url }}
-ZHIPU_API_KEY={{ vlooper_zhipu_api_key }}
-MODEL_DEFAULT={{ vlooper_model_default }}
-MODEL_ESCALATED={{ vlooper_model_escalated }}
+TOKENPLAN_API_KEY={{ tokenplan_api_key }}
+ZAI_API_KEY={{ zai_api_key }}
+MODEL_PROVIDERS_PATH=/etc/vlooper/providers.yaml
 
 # Database
 DB_DSN={{ vlooper_db_dsn }}

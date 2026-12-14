@@ -92,6 +92,7 @@ services:
         required: false
     volumes:
       - vlooper_data:/data
+      - ./configs/vlooper/providers.yaml:/etc/vlooper/providers.yaml:ro
     networks:
       - vlooper_net
     depends_on:

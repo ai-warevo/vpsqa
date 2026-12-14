@@ -86,7 +86,7 @@ EDITOR=nano make vault-edit    # ключи активных приложени�
 
 - Telegram user id владельца (`telegram_owner_ids`), пять паролей PostgreSQL и
   `vlooper_db_dsn`.
-- Секреты vlooper: Telegram-токен, оба GitHub-токена, ключ DeepSeek.
+- Секреты vlooper: Telegram-токен, оба GitHub-токена, ключи провайдеров DeepSeek/TokenPlan/Z.AI.
 
 Отдельный deploy-ключ для клонирования `vpsqa` не нужен: репозиторий публичный, роль
 `compose` клонирует его по HTTPS. Deploy keys в организации `ai-warevo` отключены.

@@ -44,8 +44,8 @@
     - vlooper_gh_token_engineer
     - vlooper_gh_token_reviewer
     - deepseek_api_key
-    - vlooper_model_api_key
-    - vlooper_zhipu_api_key
+    - tokenplan_api_key
+    - zai_api_key
   when: "'vlooper' in vpsqa_enabled_apps"
 
 - name: Smlq vault variables are filled in
@@ -234,6 +234,14 @@
     group: root
     mode: "0600"
   no_log: true
+
+- name: Vlooper model provider registry
+  ansible.builtin.copy:
+    src: vlooper-providers.yaml
+    dest: /opt/vpsqa/configs/vlooper/providers.yaml
+    owner: root
+    group: root
+    mode: "0644"
 
 - name: Vlooper-egress squid allowlist
   ansible.builtin.copy:

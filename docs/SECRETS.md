@@ -28,8 +28,9 @@
   compose и инициализация четырёх БД, даже пока приложения этих БД не запущены.
 - `vlooper_db_dsn` (пароль совпадает с `vlooper_db_password`).
 - `vlooper_tg_bot_token`, `vlooper_gh_token_engineer`, `vlooper_gh_token_reviewer`,
-  `deepseek_api_key`, `vlooper_model_api_key` (ключ OpenAI-совместимого gateway;
-  сейчас `tokenplan.su`), `vlooper_zhipu_api_key` (Z.AI GLM Coding Plan).
+  `deepseek_api_key`, `tokenplan_api_key` (TokenPlan) и `zai_api_key`
+  (Z.AI GLM Coding Plan). Имена env-переменных для этих ключей задаёт
+  `providers.yaml` (`api_key_env`).
 
 Остальные ключи шаблона (smlq, notekeeper, aw_devops_bot, tg-ws-proxy, `vault_deploy_key`,
 `smlq_db_dsn`) можно оставить `CHANGE_ME` до включения соответствующего приложения.
@@ -55,7 +56,7 @@ make vault-view    # посмотреть (спросит пароль vault)
   `files` проверяет это литерально. Используйте URL-безопасные пароли (например,
   `openssl rand -hex 32`), иначе символы вроде `@`, `/`, `#` придётся percent-кодировать
   в DSN.
-- Секреты vlooper (Telegram, оба GitHub-токена, ключ DeepSeek) — нужны сейчас. Секреты
+- Секреты vlooper (Telegram, оба GitHub-токена, ключи провайдеров DeepSeek/TokenPlan/Z.AI) — нужны сейчас. Секреты
   smlq, notekeeper, `aw_devops_bot`, `tg-ws-proxy` — при включении соответствующих
   приложений.
 - Приватный deploy-ключ:
@@ -90,6 +91,7 @@ make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только секреты/к
 | `/opt/vpsqa/.env` | 0600 | 10001:10001 | compose (root), `aw_devops_bot` (uid 10001) |
 | `/opt/vpsqa/configs/smlq/config.json` | 0600 | 10001:10001 | `smlq_sfw` (uid 10001), только при включённом smlq |
 | `/opt/vpsqa/configs/vlooper/env` | 0600 | root | compose `env_file` |
+| `/opt/vpsqa/configs/vlooper/providers.yaml` | 0644 | root | `vlooper` (read-only mount) |
 | `/opt/vpsqa/configs/vlooper/squid.conf` | 0644 | root | `vlooper-egress` |
 | `/opt/vpsqa/secrets/vault_ed25519` | 0600 | 10001:10001 | `notekeeper-mcp`, только при включённом notekeeper |
 | `/opt/vpsqa/secrets/deepseek_api_key` | 0600 | root | OpenCode probe (RUNBOOK шаг 8) |

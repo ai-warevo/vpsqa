@@ -1,6 +1,6 @@
 ---
 # Не-секретные переменные, общие для всех хостов. Токены, пароли, DSN,
-# API-адреса/модели, deploy-ключи и прочие значения конкретного VPS — в
+# deploy-ключи и прочие секреты конкретного VPS — в
 # локальном ansible/group_vars/all/vault.yml (шаблон — vault.example.yml).
 # Файл лежит в group_vars/all/, потому что Ansible не читает group_vars/all.yml,
 # если рядом есть каталог group_vars/all/ с vault.yml.
@@ -36,9 +36,6 @@ vlooper_data_dir: "/data"
 vlooper_workspace_dir: "/data/workspaces"
 vlooper_http_port: 8090
 vlooper_log_level: "INFO"
-vlooper_model_default: "gateway/deepseek-v4-pro"
-vlooper_model_escalated: "gateway/deepseek-v4-pro"
-vlooper_model_base_url: "https://tokenplan.su/v1"
 vlooper_max_minutes: 90
 vlooper_max_steps: 60
 vlooper_max_minutes_without_progress: 20
