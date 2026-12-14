@@ -20,7 +20,8 @@
 - ~~0.4. restic→S3~~ — снято решением владельца 2026-12-14: offsite-бэкапы не делаем.
 - [ ] **0.5. vlooper: V1 (релиз в GHCR).**
   *Файлы:* в репо vlooper — release-воркфлоу по образцу notekeeper (`VERSION`, образ `ghcr.io/ai-warevo/vlooper:{<ver>,latest}`), пакет **public** после первого пуша.
-  *Проверка:* анонимный `curl` manifest `ghcr.io/ai-warevo/vlooper:latest` = 200; `docker run --rm ghcr.io/ai-warevo/vlooper:<ver> python -m vlooper --help` отвечает.
+  *Сделано локально:* `VERSION` = `2.0.0`, `.github/workflows/on_wfd__release.yml` (сборка, smoke, push только после smoke). Осталось: push в `main`, ручной запуск workflow, сделать пакет public.
+  *Проверка:* анонимный `curl` manifest `ghcr.io/ai-warevo/vlooper:latest` = 200; `docker run --rm --entrypoint sh ghcr.io/ai-warevo/vlooper:<ver> -c 'opencode --version && python -c "import vlooper; import vlooper.__main__"'` отвечает.
 
 ---
 
@@ -45,16 +46,22 @@
 - [ ] **1.4. Ansible-провижининг + секреты.**
   *Файлы:* `ansible/inventory.example.ini` (host, ssh user/key), `ansible/site.yml` (base packages, Docker Engine, `/etc/docker/daemon.json` json-file 10m×3, UFW: только 22 + `${TG_PROXY_PORT}`, fail2ban, каталоги `/opt/vpsqa/{configs/smlq,configs/vlooper,secrets,vault,backups}` с правами из SPEC §6, **клон репо `vpsqa` в `/opt/vpsqa` (git module; код compose/bot/backup обновляется прогоном)**, cron `/etc/cron.d/vpsqa-backup` 04:00, `docker compose up -d`), `ansible/group_vars/all.yml` (не-секретные переменные), `ansible/group_vars/all/vault.example.yml` (плейсхолдеры), локальный `ansible/group_vars/all/vault.yml` (ansible-vault, в `.gitignore`), `ansible/secrets.yml` (плейбук материализации), роли `ansible/roles/{base,docker,ufw,files,cron,compose}`, `Makefile` цель `deploy` (`ansible-playbook -i ansible/inventory.ini ansible/site.yml --ask-vault-pass`). Плейбук материализует `.env`, `configs/smlq/config.json`, `configs/vlooper/env`, `configs/vlooper/squid.conf` из vault-переменных; значения на хосте не генерируются.
   *Зависит от:* 1.1, 0.1 (VPS), control-машина с `ansible-core` + коллекция `community.general`.
-  *Сделано 2026-12-14 (локально, live-прогон не выполнялся):* роли `base` (в т.ч. fail2ban + sshd jail, обработчики), `docker` (обработчики, применение до compose), `ufw` (22 + `tg_proxy_port`), `files` (каталоги/права, `.env`, `configs/smlq/config.json`, `configs/vlooper/env`, `squid.conf`, deploy-ключи; fail-fast по vault и DSN), `cron` (`/etc/cron.d/vpsqa-backup` 04:00, guard до 4.1), `compose` (adoption/git-клон и обновление `/opt/vpsqa`, `docker compose up -d`), `group_vars/all.yml`, полный `vault.example.yml`, `make deploy` с `--ask-vault-pass`. `community.docker` не нужна: compose вызывается CLI. Локально: `make check` и `ansible-lint 26.11.1` — 0 нарушений; `squid -k parse` (Squid 7.7) — ок, пробный read-only запуск: `api.github.com` 200, `example.com` 403; шаблоны отрендерены с фиктивными значениями, состав ключей `.env`/`configs/vlooper/env` совпадает с контрактами, проверка DSN падает при несовпадении пароля. *Осталось (владелец):* заполнить локальный vault новыми ключами, `make deploy HOST=vpsqa`, повторный прогон `changed=0`, проверки RUNBOOK шагов 5–7.
-  *Проверка:* `ansible-lint` и `ansible-playbook --syntax-check` зелёные; на чистой машине прогон с паролем vault поднимает Docker/UFW/каталоги; повторный прогон — `changed=0`; `ansible-vault view` без пароля падает; `git grep` не находит значений; фейл-фаст при расхождении пароля DSN с `SMLQ_DB_PASSWORD` и `VLOOPER_DB_PASSWORD`; `configs/vlooper/env` — 0600; `squid -k parse` на конфиге проходит.
-- [ ] **1.5. Первый подъём инфраструктуры на VPS.**
-  *Действие:* `make deploy HOST=<host>` (ansible-playbook) — ставит хост и поднимает `postgres` + `docker-socket-proxy`; `make up` — ручной compose для отладки.
-  *Зависит от:* 1.2–1.4.
-  *Проверка:* `docker compose ps` — postgres healthy, socket-proxy Up; `pg_isready` внутри сети; повторный `make deploy` — `changed=0`.
+  *Сделано 2026-12-14 (локально, live-прогон не выполнялся):* роли `base` (в т.ч. fail2ban + sshd jail, обработчики), `docker` (обработчики, применение до compose), `ufw` (22 + `tg_proxy_port`), `files` (каталоги/права, `.env`, `configs/vlooper/env`, `squid.conf`, deploy-ключи; fail-fast по vault и DSN), `cron` (`/etc/cron.d/vpsqa-backup` 04:00, guard до 4.1), `compose` (adoption/git-клон и обновление `/opt/vpsqa`, `docker compose up -d`), `group_vars/all.yml`, полный `vault.example.yml`, `make deploy` с `--ask-vault-pass`. `community.docker` не нужна: compose вызывается CLI. Локально: `make check` и `ansible-lint 26.11.1` — 0 нарушений; `squid -k parse` (Squid 7.7) — ок, пробный read-only запуск: `api.github.com` 200, `example.com` 403; шаблоны отрендерены с фиктивными значениями, состав ключей `.env`/`configs/vlooper/env` совпадает с контрактами, проверка DSN падает при несовпадении пароля.
+  *Отклонение (решение владельца 2026-12-14):* приложения кроме `vlooper` временно выключены через `vpsqa_enabled_apps: [vlooper]`. Секреты и конфиги `smlq`, `notekeeper`, `aw_devops_bot`, `tg-ws-proxy` не требуются и не материализуются; `.env` сохраняет контракт из 26 ключей, но секреты выключенных приложений в нём пустые. Конфиги и проверки вернутся при включении приложения.
+  *Проверка:* `ansible-lint` и `ansible-playbook --syntax-check` зелёные; на чистой машине прогон с паролем vault поднимает Docker/UFW/каталоги; повторный прогон — `changed=0`; `ansible-vault view` без пароля падает; `git grep` не находит значений; фейл-фаст для активных приложений при расхождении пароля DSN (сейчас `VLOOPER_DB_PASSWORD`); `configs/vlooper/env` — 0600; `squid -k parse` на конфиге проходит. *Осталось (владелец):* заполнить обязательные ключи vault, `make deploy HOST=vpsqa`, повторный прогон `changed=0`, проверки RUNBOOK шагов 5–7.
+- [ ] **1.5. Первый подъём: инфраструктура и только vlooper.**
+  *Действие:* `make deploy HOST=<host>` (ansible-playbook) — ставит хост и поднимает `postgres`, `docker-socket-proxy`, `vlooper` и `vlooper-egress`; `make up` — ручной compose для отладки.
+  *Зависит от:* 1.2–1.4, **0.5** (публичный образ vlooper).
+  *Проверка:* `docker compose ps` — postgres healthy, socket-proxy Up, vlooper healthy, vlooper-egress Up, других ботов нет; `pg_isready` внутри сети; vlooper отвечает на `:8090/health`; повторный `make deploy` — `changed=0`.
 
 ---
 
 ## Фаза 2 — сервисы приложений: секреты, конфиги, прокси, мониторинг
+
+> Решение владельца 2026-12-14: первым и единственным приложением в 1.5 становится
+> `vlooper`; `smlq_sfw`, `notekeeper`, `aw_devops_bot` и `tg-ws-proxy` временно выключены
+> (`vpsqa_enabled_apps: [vlooper]`) и включаются по одному после его live-проверки.
+> Шаги 2.1–2.5 остаются в силе для последующих включений.
 
 - [ ] **2.1. smlq_sfw в стеке.**
   *Файлы:* `compose.yml` + сервис `smlq_sfw` (образ `${SMLQ_VERSION}`, `read_only: true` + tmpfs, `smlq_data:/var/lib/smlq`, маунт `configs/smlq/config.json:ro`, лимит 2G) — SPEC §4.
@@ -76,8 +83,8 @@
   *Файлы:* `observability/prometheus.yml` (4 цели: `smlq_sfw:9090`, `notekeeper-bot:8080`, `notekeeper-mcp:4242`, `node-exporter:9100`), `compose.yml` + `prometheus` (15d, маунт конфига, сеть `vpsqa_net`) и `node-exporter` (host-маунты RO) — SPEC §4.
   *Зависит от:* 2.1–2.3 (цели существуют).
   *Проверка:* `docker compose exec prometheus curl -fsS 'http://localhost:9090/api/v1/targets?state=active'` → 4/4 `"health":"up"`; retention-флаг в `docker compose config`.
-- [ ] **2.6. vlooper в стеке.**
-  *Файлы:* `compose.yml` + `vlooper` (образ `${VLOOPER_VERSION}`, сеть **только** `vlooper_net`, `read_only`, uid 10001, `vlooper_data:/data`, `env_file: configs/vlooper/env`, лимит 4G, healthcheck `:8090`, `depends_on: postgres(healthy)`) и `vlooper-egress` (squid, сети `vlooper_net` + `egress_net`, конфиг `configs/vlooper/squid.conf`, allowlist доменов) — SPEC §2–4; `postgres`, `prometheus`, `aw_devops_bot` получают вторую сеть `vlooper_net`; в `observability/prometheus.yml` — 5-я цель `vlooper:8090`.
+- [ ] **2.6. vlooper в полном контуре (сервис уже в 1.5).**
+  *Файлы:* `vlooper` и `vlooper-egress` уже в `compose.yml` (1.5); `postgres` уже в `vlooper_net`; `prometheus` и (когда появится в 3.1) `aw_devops_bot` получают вторую сеть `vlooper_net`; в `observability/prometheus.yml` — 5-я цель `vlooper:8090`.
   *Зависит от:* 1.5, **0.5** (публичный образ), 1.3 (`vlooper_db`), 2.5 (Prometheus).
   *Проверка:* `docker compose ps` — vlooper healthy; `curl :8090/health` и `:8090/metrics` из `vlooper_net` — 200; изнутри vlooper `curl -m 5 https://example.com` не проходит, а `HTTPS_PROXY=http://vlooper-egress:3128 curl -fsS https://api.github.com` — 200; `postgres:5432` доступен, `notekeeper-bot:8080` и `smlq_sfw:9090` — нет; Prometheus: 5/5 целей `up`.
 

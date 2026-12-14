@@ -15,7 +15,7 @@
 | 1 | SSH-доступ по ключу + алиас `vpsqa` | готово у владельца |
 | 2 | Клон репозитория на рабочую машину | готово 2026-12-14 |
 | 3 | `ansible-core` + коллекция `community.general` | готово 2026-12-14 (`core 2.21.7`) |
-| 4 | Vault: все ключи 1.4, включая deploy-ключи | в работе: `deepseek_api_key` внесён; новые ключи нужно добавить |
+| 4 | Vault: общие ключи и ключи активных приложений (сейчас vlooper) | в работе: нужны пароли PostgreSQL, `vlooper_db_dsn`, секреты vlooper и `vpsqa_deploy_key` |
 | 5 | Полный деплой: `make deploy HOST=vpsqa` | ещё не выполнялся; до 1.4 хост поднимался старым `site.yml` (роли base/docker/host/ufw) |
 | 6 | Повторный `make deploy`: `changed=0` | ждёт шага 5 |
 | 7 | Проверка хоста и стека по контракту | ждёт шага 5 |
@@ -78,19 +78,21 @@ bash scripts/control-machine-setup.sh
 шаблон `vault.example.yml` с `CHANGE_ME`.
 
 ```bash
-make vault-new     # только если vault.yml ещё нет; иначе пропустить
-make vault-edit    # впиши ВСЕ ключи из vault.example.yml
+EDITOR=nano make vault-new     # только если vault.yml ещё нет; иначе пропустить
+EDITOR=nano make vault-edit    # ключи активных приложений и общие
 ```
 
-Что нужно подготовить и вписать (не отправляя значения в чат или PR):
+Сейчас в `vpsqa_enabled_apps` только `vlooper`, поэтому обязательны:
 
-- Telegram user id владельца (`telegram_owner_ids`), пароли PostgreSQL, оба DSN.
-- Секреты smlq, notekeeper, `aw_devops_bot`, `tg-ws-proxy`, vlooper (токены и ключ DeepSeek).
-- Два deploy-ключа:
-  - `vpsqa_deploy_key` — read-only ключ этого репозитория (роль `compose` клонирует код);
-  - `vault_deploy_key` — ключ приватного vault-репозитория notekeeper (роль `files` кладёт
-    его в `/opt/vpsqa/secrets/vault_ed25519`).
-  Как их создать и куда положить публичные части — [SECRETS.md](SECRETS.md).
+- Telegram user id владельца (`telegram_owner_ids`), пять паролей PostgreSQL и
+  `vlooper_db_dsn`.
+- Секреты vlooper: Telegram-токен, оба GitHub-токена, ключ DeepSeek.
+- `vpsqa_deploy_key` — read-only ключ этого репозитория (роль `compose` клонирует код).
+
+Остальные секреты шаблона (smlq, notekeeper, `aw_devops_bot`, `tg-ws-proxy`,
+`vault_deploy_key`, `smlq_db_dsn`) можно оставить `CHANGE_ME`: пока приложение
+выключено, роль `files` их не требует и не материализует. Как создать deploy-ключ и
+куда положить публичную часть — [SECRETS.md](SECRETS.md).
 
 Проверка (локально; вывод не вставляй в чат и PR):
 
@@ -103,22 +105,43 @@ ansible-vault view ansible/group_vars/all/vault.yml   # спросит паро�
 
 ## Шаг 5. Полный деплой
 
+### Сначала опубликуй образ vlooper
+
+Сервис `vlooper` тянет `ghcr.io/ai-warevo/vlooper:${VLOOPER_VERSION}` (сейчас `2.0.0`).
+Это отдельный репозиторий `vlooper`, не `vpsqa`:
+
+1. На `origin/main` репозитория `vlooper` должен быть `VERSION` и workflow
+   `on_wfd__release`.
+2. Запусти в GitHub Actions `on_wfd__release` из ветки `main`; workflow соберёт образ,
+   прогонит smoke и запушит `2.0.0` и `latest`.
+3. Сделай пакет `ghcr.io/ai-warevo/vlooper` публичным в Package settings. Без этого
+   VPS не сможет его скачать без логина.
+4. Проверь pull на control-машине (можно без `docker login ghcr.io`):
+   `docker run --rm --entrypoint sh ghcr.io/ai-warevo/vlooper:2.0.0 -c 'opencode --version && python -c "import vlooper"'`.
+
+Пока пакет не опубликован, `docker compose up` упадёт на `pull access denied` — это не
+ошибка vpsqa.
+
+### Деплой хоста и стека
+
 ```bash
 make deploy HOST=vpsqa
 ```
 
 Команда спросит пароль vault. Что произойдёт: роль `base` (пакеты, fail2ban, swap),
 `docker` (Engine + daemon.json), `ufw` (22 + 9999), `files` (каталоги, секреты, `.env`,
-`configs/smlq/config.json`, `configs/vlooper/env`, `squid.conf`), `cron` (бэкап 04:00) и
+`configs/vlooper/env`, `squid.conf`), `cron` (бэкап 04:00) и
 `compose` (git-клон/обновление `/opt/vpsqa` и `docker compose up -d`).
 
-Ожидаемо: recap без `failed>0`; `postgres` и `docker-socket-proxy` подняты. На существующем
-хосте с каталогами от 1.1–1.3 роль `compose` сама добавляет git-метаданные и origin, поэтому
-руками `/opt/vpsqa` удалять не нужно.
+Ожидаемо: recap без `failed>0`; `postgres`, `docker-socket-proxy`, `vlooper` и
+`vlooper-egress` подняты; `vlooper` healthy. На существующем хосте с каталогами от
+1.1–1.3 роль `compose` сама добавляет git-метаданные и origin, поэтому руками
+`/opt/vpsqa` удалять не нужно.
 
 Если ssh просит пароль вместо ключа — `make deploy HOST=vpsqa ASK=-k`.
-Если упало на проверке vault, значит в локальном `vault.yml` остался `CHANGE_ME` или
-DSN не содержит пароль БД: дополни `vault.yml` и повтори.
+Если упало на проверке vault, значит в локальном `vault.yml` не заполнен обязательный
+ключ активного приложения или `vlooper_db_dsn` не содержит `vlooper_db_password`:
+дополни `vault.yml` и повтори.
 
 ## Шаг 6. Идемпотентность (обязательный чек)
 
@@ -142,17 +165,30 @@ systemctl is-active docker fail2ban cron
 ufw status | head -8
 stat -c "%a %U:%G %n" \
   /opt/vpsqa /opt/vpsqa/secrets /opt/vpsqa/configs/vlooper /opt/vpsqa/backups /opt/vpsqa/vault \
-  /opt/vpsqa/.env /opt/vpsqa/configs/smlq/config.json \
-  /opt/vpsqa/configs/vlooper/env /opt/vpsqa/configs/vlooper/squid.conf \
-  /opt/vpsqa/secrets/vault_ed25519
+  /opt/vpsqa/.env /opt/vpsqa/configs/vlooper/env /opt/vpsqa/configs/vlooper/squid.conf
 cat /etc/cron.d/vpsqa-backup'
 ```
 
-Ожидаемо: `postgres` healthy, `docker-socket-proxy` Up; `/opt/vpsqa` — git-клон;
-сервисы `docker`, `fail2ban`, `cron` активны; UFW разрешает только 22 и 9999;
-`configs/vlooper/env` — `0600`; `.env`, `config.json`, `squid.conf` и deploy-ключ на месте с
-режимами из [SECRETS.md](SECRETS.md). Каталог `backups` и `.env` принадлежат uid `10001`
-(пользователи контейнеров по соглашению стека).
+Ожидаемо: `postgres` healthy, `docker-socket-proxy` Up, `vlooper` healthy,
+`vlooper-egress` Up; `/opt/vpsqa` — git-клон; сервисы `docker`, `fail2ban`, `cron`
+активны; UFW разрешает только 22 и 9999; `vlooper` обслуживает `:8090/health` и
+`:8090/metrics` внутри `vlooper_net`. `configs/vlooper/env` — `0600`; `.env`,
+`squid.conf` и deploy-ключ на месте с режимами из [SECRETS.md](SECRETS.md). Каталог
+`backups` и `.env` принадлежат uid `10001` (пользователи контейнеров по соглашению
+стека). `configs/smlq/config.json` и `secrets/vault_ed25519` сейчас отсутствуют — их
+приложения ещё не включены.
+
+Проверка vlooper и egress (read-only; ответы без секретов):
+
+```bash
+ssh vpsqa 'cd /opt/vpsqa && docker compose exec -T vlooper curl -fsS --noproxy "*" http://127.0.0.1:8090/health'
+ssh vpsqa 'cd /opt/vpsqa && docker compose exec -T vlooper curl -sS -o /dev/null -w "vlooper egress allowlist: %{http_code}\n" https://api.github.com/'
+ssh vpsqa 'cd /opt/vpsqa && docker compose exec -T vlooper sh -c "curl --noproxy \"*\" -sS -m 5 -o /dev/null https://api.github.com/ && echo direct: reachable || echo direct: blocked"'
+```
+
+Ожидаемо: `/health` — `{"status": "ok"}`, через egress GitHub доступен, прямой запрос
+заблокирован (внутренняя сеть без выхода). Если egress не работает, бот не сможет
+общаться с Telegram, хотя `/health` останется зелёным.
 
 Локальные проверки перед пушем (без VPS): `make check`, `ansible-lint ansible/`,
 `squid -k parse` на `ansible/roles/files/files/squid.conf`, `git diff --check`.
@@ -174,9 +210,13 @@ ssh vpsqa 'curl -fsSL https://raw.githubusercontent.com/ai-vibeqodez/vlooper/spi
 - 1.1–1.3 закрыты (2026-12-14): `.env.example`, `compose.yml` (`postgres` +
   `docker-socket-proxy`), Makefile-цели, `db/init/` (4 роли и 4 базы).
 - 1.4 реализован локально 2026-12-14 (роли `base`/`docker`/`ufw`/`files`/`cron`/`compose`,
-  полный `vault.example.yml`, `make deploy` с vault). Шаги 5–7 выше — его live-проверка;
+  `vault.example.yml`, `make deploy` с vault). Шаги 5–7 выше — его live-проверка;
   до её выполнения шаг не отмечен `[x]`.
-- Дальше — 1.5 (первый подъём инфраструктуры) и Фазы 2–4.
+- 1.5 в локальной версии поднимает только `vlooper` + `vlooper-egress` плюс инфраструктуру:
+  `vpsqa_enabled_apps: [vlooper]`, остальные боты временно выключены. Для запуска нужен
+  опубликованный образ `ghcr.io/ai-warevo/vlooper:2.0.0` (release workflow в репозитории
+  `vlooper`, пакет public).
+- Дальше — live 1.4/1.5, затем остальные боты, бэкапы и мониторинг по PLAN.md.
 
 ## Если что-то упало
 

@@ -14,7 +14,7 @@
 ```bash
 make setup                              # один раз: ansible-core + community.general
 make vault-new                          # один раз: локальный зашифрованный vault.yml (вне git)
-make vault-edit                         # вписать значения по vault.example.yml
+make vault-edit                         # общие ключи и ключи активных приложений (сейчас vlooper)
 make deploy HOST=vpsqa                  # хост + код + секреты + compose (спросит пароль vault)
 make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только перематериализовать секреты/конфиги
 ```
@@ -37,9 +37,9 @@ make deploy HOST=vpsqa
 | `base` | `apt update`, базовые пакеты, `fail2ban` + `python3-systemd`, `TZ=Asia/Krasnoyarsk`, swap 4G (`/swapfile-extra` + fstab), `vm.swappiness=10`; sshd jail fail2ban |
 | `docker` | официальный apt-репозиторий Docker, `docker-ce`, compose/buildx-плагины, `/etc/docker/daemon.json` (логи `10m × 3`), проверка `hello-world` и `docker compose version`; изменения применяются до старта compose |
 | `ufw` | вход только 22/tcp и `tg_proxy_port` (9999), остальное deny |
-| `files` | каталоги `/opt/vpsqa/{configs/smlq,configs/vlooper,secrets,vault,backups}` с правами SPEC §6; проверка vault и DSN; материализация `.env`, `configs/smlq/config.json`, `configs/vlooper/env`, `configs/vlooper/squid.conf`, deploy-ключей |
+| `files` | каталоги `/opt/vpsqa/{configs/smlq,configs/vlooper,secrets,vault,backups}` с правами SPEC §6; проверка vault и DSN для активных приложений (`vpsqa_enabled_apps`); материализация `.env`, `configs/vlooper/env`, `squid.conf`, deploy-ключа vpsqa. Конфиги/ключи smlq и notekeeper — только при включении этих приложений |
 | `cron` | пакет `cron`, сервис, `/etc/cron.d/vpsqa-backup` на 04:00 (до фазы 4.1 с guard на отсутствующий скрипт) |
-| `compose` | клон/обновление `ai-warevo/vpsqa` в `/opt/vpsqa` read-only deploy-ключом (git module), затем `docker compose up -d` |
+| `compose` | клон/обновление `ai-warevo/vpsqa` в `/opt/vpsqa` read-only deploy-ключом (git module), затем `docker compose up -d` (сейчас поднимает инфраструктуру, `vlooper` и `vlooper-egress`) |
 
 ## Хост
 

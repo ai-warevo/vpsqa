@@ -1,7 +1,8 @@
-# vpsqa stack. Phase 1.2: postgres + docker-socket-proxy; the rest is added by
-# later PLAN steps. Networks and service contracts: SPEC §2, §4, §5.
-# No published ports here: the only published port in the stack is tg-ws-proxy
-# 9999/tcp (SPEC §3).
+# vpsqa stack. Infra: postgres + docker-socket-proxy; app: vlooper + vlooper-egress.
+# Only vlooper is enabled for the staged rollout (PLAN 2.6a); smlq_sfw, notekeeper,
+# aw_devops_bot and tg-ws-proxy are added later. Networks and service contracts:
+# SPEC §2, §4, §5. No published ports: the only future published port is
+# tg-ws-proxy 9999/tcp (SPEC §3).
 name: vpsqa
 
 services:
@@ -78,8 +79,71 @@ services:
       start_period: 10s
     mem_limit: 64m
 
+  # The only application bot currently enabled. It reaches the DB and the egress proxy
+  # through vlooper_net; direct egress is impossible because the network is internal.
+  vlooper:
+    image: ghcr.io/ai-warevo/vlooper:${VLOOPER_VERSION:?VLOOPER_VERSION is required}
+    restart: unless-stopped
+    # The file is materialized on the host by the files role. required: false keeps
+    # `docker compose config` usable on a checkout with no generated configs; a missing
+    # file makes the app fail fast at startup.
+    env_file:
+      - path: configs/vlooper/env
+        required: false
+    volumes:
+      - vlooper_data:/data
+    networks:
+      - vlooper_net
+    depends_on:
+      postgres:
+        condition: service_healthy
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 4g
+    pids_limit: 512
+    healthcheck:
+      # HTTP(S)_PROXY is set for the app; localhost must not be sent through the proxy.
+      test: ["CMD", "curl", "-fsS", "--noproxy", "*", "http://127.0.0.1:8090/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # Domain-allowlisted HTTP proxy for vlooper. ubuntu/squid is a chiselled image: its
+  # squid binary is squid-gnutls, and the default pebble entrypoint is replaced so the
+  # mounted config is the one that actually runs. Squid starts as root to drop to the
+  # unprivileged proxy user (cache_effective_user in squid.conf).
+  vlooper-egress:
+    image: ubuntu/squid:7.2-26.04@sha256:c75c17afe63c7e6d8cd4da7f4b2facc29dbc38c10d8cc1c1f11fde8583ff70f1
+    entrypoint: ["/usr/sbin/squid-gnutls"]
+    command: ["-f", "/etc/squid/squid.conf", "--foreground"]
+    restart: unless-stopped
+    user: "0:0"
+    volumes:
+      - ./configs/vlooper/squid.conf:/etc/squid/squid.conf:ro
+    networks:
+      - vlooper_net
+      - egress_net
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "/usr/sbin/squid-gnutls", "-f", "/etc/squid/squid.conf", "-k", "check"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
 volumes:
   pg_data:
+  vlooper_data:
 
 networks:
   vpsqa_net:

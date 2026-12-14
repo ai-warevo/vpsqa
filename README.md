@@ -16,10 +16,15 @@
 ```bash
 make setup                                 # один раз: ansible-core + community.general
 make vault-new                             # один раз: локальный зашифрованный vault.yml (вне git) из шаблона
-make vault-edit                            # вписать все значения вместо CHANGE_ME
+make vault-edit                            # общие ключи и ключи активных приложений (сейчас vlooper)
 make deploy HOST=vpsqa                     # хост + код + секреты + compose; спросит пароль vault
 make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только перематериализовать секреты/конфиги
 ```
+
+Сейчас `vpsqa_enabled_apps: [vlooper]`: первым и единственным приложением поднимается
+`vlooper` (плюс `vlooper-egress`). Остальные боты временно выключены; их секреты можно
+не заполнять. Для деплоя нужен опубликованный образ `ghcr.io/ai-warevo/vlooper:2.0.0`
+из репозитория `vlooper` (workflow `on_wfd__release`, пакет public).
 
 `make deploy` сам материализует `.env`/`configs/`, клонирует репозиторий в `/opt/vpsqa` и
 поднимает compose. Повторный прогон идемпотентен (`changed=0`) — это и есть проверка, что
@@ -30,13 +35,16 @@ make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только перемате�
 
 ```bash
 make check                         # compose config, контракт .env.example, syntax плейбуков
-make up ENV_FILE=.env.example      # локальный подъём postgres + docker-socket-proxy
+docker compose --env-file .env.example up -d postgres docker-socket-proxy  # только инфра локально
 make ps                            # состояния контейнеров
 make logs ARGS="postgres"          # логи
 make down
 ```
 
-На хосте `.env` материализует vault, поэтому там `make up`/`make down` идут без `ENV_FILE`.
+На хосте `.env` материализует vault, поэтому там `make up`/`make down` идут без `ENV_FILE`
+и поднимают весь стек, включая `vlooper` и `vlooper-egress`. Локально `make up` с
+`.env.example` тоже попытается поднять `vlooper` с тегом `CHANGE_ME` — для проверки
+инфраструктуры используйте явный список сервисов выше.
 
 `docker-socket-proxy` закреплён на digest сборки upstream PR #186: релизный образ при
 `CONTAINERS=1` пропускает `exec`/`archive`, а его env-флаги это не закрывают. Флаги
@@ -44,5 +52,6 @@ make down
 релизный тег.
 
 Статус: шаги 1.1–1.3 закрыты; 1.4 (роли `base`/`docker`/`ufw`/`files`/`cron`/`compose`,
-полный `vault.example.yml`, `make deploy`) реализован локально, live-прогон — шаги 5–7
-[docs/RUNBOOK.md](docs/RUNBOOK.md). Дальше — 1.5, бот и бэкапы по PLAN.md.
+`vault.example.yml`, `make deploy`) и 1.5 (только `vlooper` + `vlooper-egress`) реализованы
+локально. Нужны: push, релиз образа `vlooper` (V1) и live-прогон шагов 5–7
+[docs/RUNBOOK.md](docs/RUNBOOK.md). Дальше — остальные боты, бэкапы и мониторинг по PLAN.md.

@@ -10,6 +10,12 @@ smlq_version: "1.6.0"
 notekeeper_version: "0.1.0"
 vlooper_version: "2.0.0"
 
+# Какие приложения (боты) разворачиваются сейчас. Владелец проверяет их по одному,
+# поэтому секреты и конфиги выключенных приложений в vault не требуются.
+# Допустимые значения: vlooper, smlq, notekeeper, aw_devops, tg_ws_proxy.
+# vlooper обязателен, пока он единственный сервис в compose.yml.
+vpsqa_enabled_apps: ["vlooper"]
+
 tz: "Asia/Krasnoyarsk"
 tg_proxy_port: 9999
 

@@ -4,7 +4,17 @@
 # Роль не клонирует репозиторий: это делает compose, поэтому files можно
 # применять отдельно (make secrets).
 
-- name: Required vault variables are filled in
+- name: Enabled app names are known
+  ansible.builtin.assert:
+    that:
+      - vpsqa_enabled_apps is sequence
+      - vpsqa_enabled_apps is not string
+      - "(vpsqa_enabled_apps | difference(['vlooper', 'smlq', 'notekeeper', 'aw_devops', 'tg_ws_proxy'])) | length == 0"
+      - "'vlooper' in vpsqa_enabled_apps"
+    fail_msg: "vpsqa_enabled_apps: допустимы vlooper/smlq/notekeeper/aw_devops/tg_ws_proxy; сейчас vlooper обязателен"
+    quiet: true
+
+- name: Common and database vault variables are filled in
   ansible.builtin.assert:
     that:
       - lookup('vars', item, default='__MISSING__') != '__MISSING__'
@@ -19,8 +29,34 @@
     - notekeeper_db_password
     - vpsqa_db_password
     - vlooper_db_password
-    - smlq_db_dsn
+    - vpsqa_deploy_key
+
+- name: Vlooper vault variables are filled in
+  ansible.builtin.assert:
+    that:
+      - lookup('vars', item, default='__MISSING__') != '__MISSING__'
+      - lookup('vars', item, default='') | string | length > 0
+      - "'CHANGE_ME' not in (lookup('vars', item, default='') | string)"
+    fail_msg: "{{ item }} не заполнен в ansible-vault (make vault-edit)"
+    quiet: true
+  loop:
     - vlooper_db_dsn
+    - vlooper_tg_bot_token
+    - vlooper_gh_token_engineer
+    - vlooper_gh_token_reviewer
+    - deepseek_api_key
+  when: "'vlooper' in vpsqa_enabled_apps"
+
+- name: Smlq vault variables are filled in
+  ansible.builtin.assert:
+    that:
+      - lookup('vars', item, default='__MISSING__') != '__MISSING__'
+      - lookup('vars', item, default='') | string | length > 0
+      - "'CHANGE_ME' not in (lookup('vars', item, default='') | string)"
+    fail_msg: "{{ item }} не заполнен в ansible-vault (make vault-edit)"
+    quiet: true
+  loop:
+    - smlq_db_dsn
     - smlq_telegram_api_id
     - smlq_telegram_api_hash
     - smlq_telegram_tdlib_db_key
@@ -31,6 +67,17 @@
     - smlq_embedding_api_key
     - smlq_embedding_model
     - smlq_embedding_dimension
+  when: "'smlq' in vpsqa_enabled_apps"
+
+- name: Notekeeper vault variables are filled in
+  ansible.builtin.assert:
+    that:
+      - lookup('vars', item, default='__MISSING__') != '__MISSING__'
+      - lookup('vars', item, default='') | string | length > 0
+      - "'CHANGE_ME' not in (lookup('vars', item, default='') | string)"
+    fail_msg: "{{ item }} не заполнен в ansible-vault (make vault-edit)"
+    quiet: true
+  loop:
     - tg_bot_token
     - ai_llm_url
     - ai_api_key
@@ -40,14 +87,32 @@
     - ai_embed_model
     - vault_repo_url
     - vault_deploy_key
+  when: "'notekeeper' in vpsqa_enabled_apps"
+
+- name: Aw_devops vault variables are filled in
+  ansible.builtin.assert:
+    that:
+      - lookup('vars', item, default='__MISSING__') != '__MISSING__'
+      - lookup('vars', item, default='') | string | length > 0
+      - "'CHANGE_ME' not in (lookup('vars', item, default='') | string)"
+    fail_msg: "{{ item }} не заполнен в ansible-vault (make vault-edit)"
+    quiet: true
+  loop:
     - aw_devops_bot_token
+  when: "'aw_devops' in vpsqa_enabled_apps"
+
+- name: Tg-ws-proxy vault variables are filled in
+  ansible.builtin.assert:
+    that:
+      - lookup('vars', item, default='__MISSING__') != '__MISSING__'
+      - lookup('vars', item, default='') | string | length > 0
+      - "'CHANGE_ME' not in (lookup('vars', item, default='') | string)"
+    fail_msg: "{{ item }} не заполнен в ansible-vault (make vault-edit)"
+    quiet: true
+  loop:
     - tg_ws_proxy_secret
     - tg_proxy_public_ip
-    - vlooper_tg_bot_token
-    - vlooper_gh_token_engineer
-    - vlooper_gh_token_reviewer
-    - deepseek_api_key
-    - vpsqa_deploy_key
+  when: "'tg_ws_proxy' in vpsqa_enabled_apps"
 
 - name: Telegram owner ids are a non-empty integer list
   ansible.builtin.assert:
@@ -67,6 +132,7 @@
       - smlq_embedding_dimension | string is match('^[1-9][0-9]*$')
     fail_msg: "smlq_telegram_api_id и smlq_embedding_dimension должны быть положительными числами"
     quiet: true
+  when: "'smlq' in vpsqa_enabled_apps"
 
 - name: Smlq Telegram credentials have the expected format
   ansible.builtin.assert:
@@ -75,24 +141,40 @@
       - smlq_telegram_tdlib_db_key is match('^[0-9a-fA-F]{32,}$')
     fail_msg: "smlq_telegram_api_hash (32 hex) или smlq_telegram_tdlib_db_key (>= 32 hex) неверного формата"
     quiet: true
+  when: "'smlq' in vpsqa_enabled_apps"
 
-- name: Deploy keys are private keys
+- name: Repository deploy key is a private key
   ansible.builtin.assert:
     that:
       - "'PRIVATE KEY' in vpsqa_deploy_key"
-      - "'PRIVATE KEY' in vault_deploy_key"
-    fail_msg: "vpsqa_deploy_key и vault_deploy_key должны содержать приватный ключ"
+    fail_msg: "vpsqa_deploy_key должен содержать приватный ключ"
     quiet: true
 
-- name: DB DSNs carry their passwords
+- name: Vault deploy key is a private key
+  ansible.builtin.assert:
+    that:
+      - "'PRIVATE KEY' in vault_deploy_key"
+    fail_msg: "vault_deploy_key должен содержать приватный ключ"
+    quiet: true
+  when: "'notekeeper' in vpsqa_enabled_apps"
+
+- name: Vlooper DSN carries its password
+  ansible.builtin.assert:
+    that:
+      - vlooper_db_dsn is match('^postgres(ql)?://')
+      - vlooper_db_password in vlooper_db_dsn
+    fail_msg: "vlooper_db_dsn не содержит vlooper_db_password"
+    quiet: true
+  when: "'vlooper' in vpsqa_enabled_apps"
+
+- name: Smlq DSN carries its password
   ansible.builtin.assert:
     that:
       - smlq_db_dsn is match('^postgres(ql)?://')
-      - vlooper_db_dsn is match('^postgres(ql)?://')
       - smlq_db_password in smlq_db_dsn
-      - vlooper_db_password in vlooper_db_dsn
-    fail_msg: "smlq_db_dsn/vlooper_db_dsn не содержат smlq_db_password/vlooper_db_password"
+    fail_msg: "smlq_db_dsn не содержит smlq_db_password"
     quiet: true
+  when: "'smlq' in vpsqa_enabled_apps"
 
 - name: Vpsqa root and generated directories
   ansible.builtin.file:
@@ -137,6 +219,7 @@
     group: "10001"
     mode: "0600"
   no_log: true
+  when: "'notekeeper' in vpsqa_enabled_apps"
 
 - name: DeepSeek key file for the OpenCode probe
   ansible.builtin.copy:
@@ -164,6 +247,7 @@
     group: "10001"
     mode: "0600"
   no_log: true
+  when: "'smlq' in vpsqa_enabled_apps"
 
 - name: Vlooper native environment file
   ansible.builtin.template:
