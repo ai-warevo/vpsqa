@@ -16,15 +16,18 @@
 ```bash
 make setup                                 # один раз: ansible-core + community.general
 make vault-new                             # один раз: локальный зашифрованный vault.yml (вне git) из шаблона
-make vault-edit                            # общие ключи и ключи активных приложений (сейчас vlooper)
+make vault-edit                            # общие ключи и ключи активных приложений (vlooper, huefy)
 make deploy HOST=vpsqa                     # хост + код + секреты + compose; спросит пароль vault
 make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только перематериализовать секреты/конфиги
 ```
 
-Сейчас `vpsqa_enabled_apps: [vlooper]`: первым и единственным приложением поднимается
-`vlooper` (плюс `vlooper-egress`). Остальные боты временно выключены; их секреты можно
-не заполнять. Для деплоя нужен опубликованный образ `ghcr.io/ai-warevo/vlooper:2.0.1`
-из репозитория `vlooper` (workflow `on_wfd__release`, пакет public).
+Сейчас `vpsqa_enabled_apps: [vlooper, huefy]`: поднимаются `vlooper` (плюс
+`vlooper-egress`) и `huefy` (`huefy-bot` + `huefy-llama`). Остальные боты временно
+выключены; их секреты можно не заполнять. Для деплоя нужны опубликованные образы
+`ghcr.io/ai-warevo/vlooper:2.0.10` из репозитория `vlooper` и
+`ghcr.io/ai-warevo/huefy-bot:0.1.0` из `huefy` (workflow `on_wfd__release`, пакеты
+public). Модель huefy скачивается на хост при деплое из закреплённой ревизии HF;
+в репозиторий и образ она не входит.
 
 `make deploy` сам материализует `.env`/`configs/`, клонирует репозиторий в `/opt/vpsqa` и
 поднимает compose. Повторный прогон идемпотентен (`changed=0`) — это и есть проверка, что
@@ -42,8 +45,8 @@ make down
 ```
 
 На хосте `.env` материализует vault, поэтому там `make up`/`make down` идут без `ENV_FILE`
-и поднимают весь стек, включая `vlooper` и `vlooper-egress`. Локально `make up` с
-`.env.example` тоже попытается поднять `vlooper` с тегом `CHANGE_ME` — для проверки
+и поднимают весь стек, включая `vlooper`, `huefy-bot` и `huefy-llama`. Локально `make up`
+с `.env.example` тоже попытается поднять приложения с тегом `CHANGE_ME` — для проверки
 инфраструктуры используйте явный список сервисов выше.
 
 `docker-socket-proxy` закреплён на digest сборки upstream PR #186: релизный образ при
@@ -52,6 +55,7 @@ make down
 релизный тег.
 
 Статус: шаги 1.1–1.3 закрыты; 1.4 (роли `base`/`docker`/`ufw`/`files`/`cron`/`compose`,
-`vault.example.yml`, `make deploy`) и 1.5 (только `vlooper` + `vlooper-egress`) реализованы
-локально. Нужны: push, релиз образа `vlooper` (V1) и live-прогон шагов 5–7
-[docs/RUNBOOK.md](docs/RUNBOOK.md). Дальше — остальные боты, бэкапы и мониторинг по PLAN.md.
+`vault.example.yml`, `make deploy`) и 1.5 (`vlooper` + `vlooper-egress`) реализованы
+локально; huefy добавлен в стек локально. Нужны: push, релиз образов и live-прогон
+шагов 5–7 [docs/RUNBOOK.md](docs/RUNBOOK.md). Дальше — остальные боты, бэкапы и
+мониторинг по PLAN.md.

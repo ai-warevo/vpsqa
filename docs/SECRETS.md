@@ -12,15 +12,15 @@
 | Значения секретов и адресов | локальный `ansible/group_vars/all/vault.yml`, зашифрован ansible-vault, в `.gitignore` |
 | Схема ключей | `ansible/group_vars/all/vault.example.yml` с `CHANGE_ME`, коммитится |
 | Пароль vault | менеджер паролей владельца, вводится руками при `make vault-*` и `make deploy` |
-| Не-секретные константы | `ansible/group_vars/all/vars.yml` (версии, пути, логины, лимиты vlooper, список включённых приложений `vpsqa_enabled_apps`) |
+| Не-секретные константы | `ansible/group_vars/all/vars.yml` (версии, пути, логины, лимиты vlooper и huefy, список включённых приложений `vpsqa_enabled_apps`) |
 | Материализованные файлы на хосте | `/opt/vpsqa/.env`, `/opt/vpsqa/configs/**`, `/opt/vpsqa/secrets/**` |
 
 `vault.example.yml` лежит рядом с `vault.yml` и подхватывается Ansible как переменные с
 плейсхолдерами. Реальный `vault.yml` перекрывает значения. Роль `files` проверяет
 общие ключи и ключи приложений из `vpsqa_enabled_apps`; ключ выключенного приложения
-может остаться `CHANGE_ME`. Сейчас в `vpsqa_enabled_apps` только `vlooper`.
+может остаться `CHANGE_ME`. Сейчас в `vpsqa_enabled_apps` `vlooper` и `huefy`.
 
-## Что нужно сейчас (только vlooper)
+## Что нужно сейчас (vlooper, huefy)
 
 - `telegram_owner_ids`.
 - Пароли PostgreSQL: `postgres_password`, `smlq_db_password`,
@@ -31,6 +31,8 @@
   `deepseek_api_key`, `tokenplan_api_key` (TokenPlan) и `zai_api_key`
   (Z.AI GLM Coding Plan). Имена env-переменных для этих ключей задаёт
   `providers.yaml` (`api_key_env`).
+- `huefy_bot_token` — токен отдельного Telegram-бота huefy от @BotFather. Это не токен
+  vlooper: два процесса long polling с одним токеном конфликтуют (409).
 
 Остальные ключи шаблона (smlq, notekeeper, aw_devops_bot, tg-ws-proxy, `vault_deploy_key`,
 `smlq_db_dsn`) можно оставить `CHANGE_ME` до включения соответствующего приложения.
@@ -56,7 +58,7 @@ make vault-view    # посмотреть (спросит пароль vault)
   `files` проверяет это литерально. Используйте URL-безопасные пароли (например,
   `openssl rand -hex 32`), иначе символы вроде `@`, `/`, `#` придётся percent-кодировать
   в DSN.
-- Секреты vlooper (Telegram, оба GitHub-токена, ключи провайдеров DeepSeek/TokenPlan/Z.AI) — нужны сейчас. Секреты
+- Секреты vlooper (Telegram, оба GitHub-токена, ключи провайдеров DeepSeek/TokenPlan/Z.AI) — нужны сейчас. Токен huefy (`huefy_bot_token`) — отдельный бот, тоже нужен сейчас. Секреты
   smlq, notekeeper, `aw_devops_bot`, `tg-ws-proxy` — при включении соответствующих
   приложений.
 - Приватный deploy-ключ:

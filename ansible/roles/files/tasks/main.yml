@@ -9,9 +9,10 @@
     that:
       - vpsqa_enabled_apps is sequence
       - vpsqa_enabled_apps is not string
-      - "(vpsqa_enabled_apps | difference(['vlooper', 'smlq', 'notekeeper', 'aw_devops', 'tg_ws_proxy'])) | length == 0"
+      - "(vpsqa_enabled_apps | difference(['vlooper', 'huefy', 'smlq', 'notekeeper', 'aw_devops', 'tg_ws_proxy'])) | length == 0"
       - "'vlooper' in vpsqa_enabled_apps"
-    fail_msg: "vpsqa_enabled_apps: допустимы vlooper/smlq/notekeeper/aw_devops/tg_ws_proxy; сейчас vlooper обязателен"
+      - "'huefy' in vpsqa_enabled_apps"
+    fail_msg: "vpsqa_enabled_apps: допустимы vlooper/huefy/smlq/notekeeper/aw_devops/tg_ws_proxy; vlooper и huefy обязательны"
     quiet: true
 
 - name: Common and database vault variables are filled in
@@ -47,6 +48,17 @@
     - tokenplan_api_key
     - zai_api_key
   when: "'vlooper' in vpsqa_enabled_apps"
+
+- name: Huefy vault variables are filled in
+  ansible.builtin.assert:
+    that:
+      - lookup('vars', item, default='__MISSING__') != '__MISSING__'
+      - lookup('vars', item, default='') | string | length > 0
+      - "'CHANGE_ME' not in (lookup('vars', item, default='') | string)"
+    fail_msg: "{{ item }} не заполнен в ansible-vault (make vault-edit)"
+    quiet: true
+  loop:
+    - huefy_bot_token
 
 - name: Smlq vault variables are filled in
   ansible.builtin.assert:
@@ -182,11 +194,25 @@
     - { path: configs, owner: root, mode: "0750" }
     - { path: configs/smlq, owner: root, mode: "0750" }
     - { path: configs/vlooper, owner: root, mode: "0750" }
+    - { path: configs/huefy, owner: root, mode: "0750" }
+    - { path: models, owner: root, mode: "0755" }
+    - { path: models/huefy, owner: root, mode: "0755" }
     - { path: secrets, owner: root, mode: "0700" }
     - { path: vault, owner: "10001", mode: "0750" }
     - { path: backups, owner: "10001", mode: "0700" }
   loop_control:
     label: "{{ item.path or '.' }}"
+
+- name: Huefy GGUF model
+  ansible.builtin.get_url:
+    url: "{{ huefy_model_url }}"
+    dest: /opt/vpsqa/models/huefy/huefy.q4_k_m.gguf
+    checksum: "sha256:{{ huefy_model_sha256 }}"
+    owner: root
+    group: root
+    mode: "0444"
+    timeout: 120
+  notify: Restart huefy-llama
 
 - name: Deploy key for the private vault repository
   ansible.builtin.copy:
@@ -234,6 +260,16 @@
     group: root
     mode: "0600"
   no_log: true
+
+- name: Huefy native environment file
+  ansible.builtin.template:
+    src: huefy-env.j2
+    dest: /opt/vpsqa/configs/huefy/env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart huefy-bot
 
 - name: Vlooper model provider registry
   ansible.builtin.copy:

@@ -11,12 +11,13 @@ vpsqa_repo_version: "main"
 smlq_version: "1.6.0"
 notekeeper_version: "0.1.0"
 vlooper_version: "2.0.10"
+huefy_version: "0.1.0"
 
 # Какие приложения (боты) разворачиваются сейчас. Владелец проверяет их по одному,
 # поэтому секреты и конфиги выключенных приложений в vault не требуются.
-# Допустимые значения: vlooper, smlq, notekeeper, aw_devops, tg_ws_proxy.
-# vlooper обязателен, пока он единственный сервис в compose.yml.
-vpsqa_enabled_apps: ["vlooper"]
+# Допустимые значения: vlooper, huefy, smlq, notekeeper, aw_devops, tg_ws_proxy.
+# vlooper и huefy обязательны: их сервисы всегда присутствуют в compose.yml.
+vpsqa_enabled_apps: ["vlooper", "huefy"]
 
 tz: "Asia/Krasnoyarsk"
 tg_proxy_port: 9999
@@ -51,3 +52,13 @@ vlooper_digest_times: "09:00,21:00"
 vlooper_http_proxy: "http://vlooper-egress:3128"
 vlooper_https_proxy: "http://vlooper-egress:3128"
 vlooper_no_proxy: ""
+
+# huefy: публичная GGUF-модель, закреплённая по ревизии и SHA-256, и параметры групп
+# из huefy .env.example. Модель скачивается на хост при деплое, в образ не входит.
+huefy_model_url: "https://huggingface.co/loktionov129/huefy.model/resolve/513a23c84d349d2725764e09bedcf55a14349657/huefy.q4_k_m.gguf"
+huefy_model_sha256: "c33313b77659511434e16cc4904cae1d43a1a57c9417bbdb978f531bee1aa682"
+huefy_group_reply_prob: 0.15
+huefy_group_cooldown_sec: 60
+huefy_group_min_text_len: 5
+huefy_group_max_text_len: 120
+huefy_group_min_word_len: 6

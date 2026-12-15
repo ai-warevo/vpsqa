@@ -14,7 +14,7 @@
 ```bash
 make setup                              # один раз: ansible-core + community.general
 make vault-new                          # один раз: локальный зашифрованный vault.yml (вне git)
-make vault-edit                         # общие ключи и ключи активных приложений (сейчас vlooper)
+make vault-edit                         # общие ключи и ключи активных приложений (vlooper, huefy)
 make deploy HOST=vpsqa                  # хост + код + секреты + compose (спросит пароль vault)
 make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только перематериализовать секреты/конфиги
 ```

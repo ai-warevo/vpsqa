@@ -16,3 +16,17 @@
     chdir: /opt/vpsqa
   changed_when: true
   when: "'compose' in ansible_play_role_names"
+
+- name: Restart huefy-llama
+  ansible.builtin.command:
+    cmd: docker compose restart huefy-llama
+    chdir: /opt/vpsqa
+  changed_when: true
+  when: "'compose' in ansible_play_role_names"
+
+- name: Restart huefy-bot
+  ansible.builtin.command:
+    cmd: docker compose restart huefy-bot
+    chdir: /opt/vpsqa
+  changed_when: true
+  when: "'compose' in ansible_play_role_names"

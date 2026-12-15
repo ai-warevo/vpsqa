@@ -15,7 +15,7 @@
 | 1 | SSH-доступ по ключу + алиас `vpsqa` | готово у владельца |
 | 2 | Клон репозитория на рабочую машину | готово 2026-12-14 |
 | 3 | `ansible-core` + коллекция `community.general` | готово 2026-12-14 (`core 2.21.7`) |
-| 4 | Vault: общие ключи и ключи активных приложений (сейчас vlooper) | в работе: нужны пароли PostgreSQL, `vlooper_db_dsn` и секреты vlooper |
+| 4 | Vault: общие ключи и ключи активных приложений (сейчас vlooper, huefy) | в работе: нужны пароли PostgreSQL, `vlooper_db_dsn` и секреты vlooper и huefy |
 | 5 | Полный деплой: `make deploy HOST=vpsqa` | ещё не выполнялся; до 1.4 хост поднимался старым `site.yml` (роли base/docker/host/ufw) |
 | 6 | Повторный `make deploy`: `changed=0` | ждёт шага 5 |
 | 7 | Проверка хоста и стека по контракту | ждёт шага 5 |
@@ -82,11 +82,14 @@ EDITOR=nano make vault-new     # только если vault.yml ещё нет; 
 EDITOR=nano make vault-edit    # ключи активных приложений и общие
 ```
 
-Сейчас в `vpsqa_enabled_apps` только `vlooper`, поэтому обязательны:
+Сейчас в `vpsqa_enabled_apps` `vlooper` и `huefy`, поэтому обязательны:
 
-- Telegram user id владельца (`telegram_owner_ids`), пять паролей PostgreSQL и
-  `vlooper_db_dsn`.
+- Telegram user id владельца (`telegram_owner_ids`), пять паролей PostgreSQL,
+  `vlooper_db_dsn` и `huefy_bot_token`.
 - Секреты vlooper: Telegram-токен, оба GitHub-токена, ключи провайдеров DeepSeek/TokenPlan/Z.AI.
+- Секрет huefy: токен отдельного Telegram-бота от @BotFather. Не используй токен
+  vlooper и останови локальный экземпляр huefy с тем же токеном перед деплоем — иначе
+  Telegram long polling вернёт 409.
 
 Отдельный deploy-ключ для клонирования `vpsqa` не нужен: репозиторий публичный, роль
 `compose` клонирует его по HTTPS. Deploy keys в организации `ai-warevo` отключены.
@@ -107,19 +110,36 @@ ansible-vault view ansible/group_vars/all/vault.yml   # спросит паро�
 
 ## Шаг 5. Полный деплой
 
-### Сначала опубликуй образ vlooper
+### Сначала опубликуй образы vlooper и huefy
 
-Сервис `vlooper` тянет `ghcr.io/ai-warevo/vlooper:${VLOOPER_VERSION}` (сейчас `2.0.1`).
-Это отдельный репозиторий `vlooper`, не `vpsqa`:
+Сервис `vlooper` тянет `ghcr.io/ai-warevo/vlooper:${VLOOPER_VERSION}` (сейчас `2.0.10`),
+`huefy-bot` — `ghcr.io/ai-warevo/huefy-bot:${HUEFY_VERSION}` (сейчас `0.1.0`).
+Это отдельные репозитории, не `vpsqa`.
+
+Для `vlooper`:
 
 1. На `origin/main` репозитория `vlooper` должен быть `VERSION` и workflow
    `on_wfd__release`.
 2. Запусти в GitHub Actions `on_wfd__release` из ветки `main`; workflow соберёт образ,
-   прогонит smoke и запушит `2.0.1` и `latest`.
+   прогонит smoke и запушит `2.0.10` и `latest`.
 3. Сделай пакет `ghcr.io/ai-warevo/vlooper` публичным в Package settings. Без этого
    VPS не сможет его скачать без логина.
 4. Проверь pull на control-машине (можно без `docker login ghcr.io`):
-   `docker run --rm --entrypoint sh ghcr.io/ai-warevo/vlooper:2.0.1 -c 'opencode --version && python -c "import vlooper"'`.
+   `docker run --rm --entrypoint sh ghcr.io/ai-warevo/vlooper:2.0.10 -c 'opencode --version && python -c "import vlooper"'`.
+
+Для `huefy`:
+
+1. На `origin/main` репозитория `huefy` должны быть `VERSION` и workflow
+   `on_wfd__release`.
+2. Запусти `on_wfd__release` из ветки `main`; workflow соберёт `Dockerfile.bot`,
+   прогонит smoke под uid `10001` и запушит `0.1.0` и `latest`.
+3. Сделай пакет `ghcr.io/ai-warevo/huefy-bot` публичным в Package settings.
+4. Проверь pull на control-машине:
+   `docker run --rm --entrypoint sh ghcr.io/ai-warevo/huefy-bot:0.1.0 -c 'python -c "import huefy_bot, huefy_core"'`.
+
+Модель huefy в образ не входит: роль `files` скачает GGUF из закреплённой ревизии HF в
+`/opt/vpsqa/models/huefy/huefy.q4_k_m.gguf` при первом деплое (около 380 МБ). Хост должен
+иметь доступ к `huggingface.co`.
 
 Пока пакет не опубликован, `docker compose up` упадёт на `pull access denied` — это не
 ошибка vpsqa.
@@ -132,18 +152,19 @@ make deploy HOST=vpsqa
 
 Команда спросит пароль vault. Что произойдёт: роль `base` (пакеты, fail2ban, swap),
 `docker` (Engine + daemon.json), `ufw` (22 + 9999), `files` (каталоги, секреты, `.env`,
-`configs/vlooper/env`, `squid.conf`), `cron` (бэкап 04:00) и
-`compose` (git-клон/обновление `/opt/vpsqa` и `docker compose up -d`).
+`configs/vlooper/env`, `configs/huefy/env`, `squid.conf`, модель huefy), `cron`
+(бэкап 04:00) и `compose` (git-клон/обновление `/opt/vpsqa` и `docker compose up -d`).
 
-Ожидаемо: recap без `failed>0`; `postgres`, `docker-socket-proxy`, `vlooper` и
-`vlooper-egress` подняты; `vlooper` healthy. На существующем хосте с каталогами от
-1.1–1.3 роль `compose` сама добавляет git-метаданные и origin, поэтому руками
-`/opt/vpsqa` удалять не нужно.
+Ожидаемо: recap без `failed>0`; `postgres`, `docker-socket-proxy`, `vlooper`,
+`vlooper-egress`, `huefy-llama` и `huefy-bot` подняты; `vlooper` и `huefy-llama` healthy.
+На существующем хосте с каталогами от 1.1–1.3 роль `compose` сама добавляет
+git-метаданные и origin, поэтому руками `/opt/vpsqa` удалять не нужно.
 
 Если ssh просит пароль вместо ключа — `make deploy HOST=vpsqa ASK=-k`.
 Если упало на проверке vault, значит в локальном `vault.yml` не заполнен обязательный
 ключ активного приложения или `vlooper_db_dsn` не содержит `vlooper_db_password`:
-дополни `vault.yml` и повтори.
+дополни `vault.yml` и повтори. Если упало скачивание модели — проверь доступ хоста к
+`huggingface.co` и SHA-256 из `vars.yml`.
 
 ## Шаг 6. Идемпотентность (обязательный чек)
 
@@ -166,19 +187,21 @@ git log --oneline -1
 systemctl is-active docker fail2ban cron
 ufw status | head -8
 stat -c "%a %U:%G %n" \
-  /opt/vpsqa /opt/vpsqa/secrets /opt/vpsqa/configs/vlooper /opt/vpsqa/backups /opt/vpsqa/vault \
-  /opt/vpsqa/.env /opt/vpsqa/configs/vlooper/env /opt/vpsqa/configs/vlooper/squid.conf
+  /opt/vpsqa /opt/vpsqa/secrets /opt/vpsqa/configs/vlooper /opt/vpsqa/configs/huefy \
+  /opt/vpsqa/models/huefy /opt/vpsqa/backups /opt/vpsqa/vault \
+  /opt/vpsqa/.env /opt/vpsqa/configs/vlooper/env /opt/vpsqa/configs/huefy/env \
+  /opt/vpsqa/configs/vlooper/squid.conf /opt/vpsqa/models/huefy/huefy.q4_k_m.gguf
 cat /etc/cron.d/vpsqa-backup'
 ```
 
 Ожидаемо: `postgres` healthy, `docker-socket-proxy` Up, `vlooper` healthy,
-`vlooper-egress` Up; `/opt/vpsqa` — git-клон; сервисы `docker`, `fail2ban`, `cron`
-активны; UFW разрешает только 22 и 9999; `vlooper` обслуживает `:8090/health` и
-`:8090/metrics` внутри `vlooper_net`. `configs/vlooper/env` — `0600`; `.env`,
-`squid.conf` и deploy-ключ на месте с режимами из [SECRETS.md](SECRETS.md). Каталог
-`backups` и `.env` принадлежат uid `10001` (пользователи контейнеров по соглашению
-стека). `configs/smlq/config.json` и `secrets/vault_ed25519` сейчас отсутствуют — их
-приложения ещё не включены.
+`vlooper-egress` Up, `huefy-llama` healthy, `huefy-bot` Up; `/opt/vpsqa` — git-клон;
+сервисы `docker`, `fail2ban`, `cron` активны; UFW разрешает только 22 и 9999; `vlooper`
+обслуживает `:8090/health` и `:8090/metrics` внутри `vlooper_net`. `configs/vlooper/env`
+и `configs/huefy/env` — `0600`; `.env`, `squid.conf`, модель huefy и deploy-ключ на месте
+с режимами из [SECRETS.md](SECRETS.md). Каталог `backups` и `.env` принадлежат uid
+`10001` (пользователи контейнеров по соглашению стека). `configs/smlq/config.json` и
+`secrets/vault_ed25519` сейчас отсутствуют — их приложения ещё не включены.
 
 Проверка vlooper и egress (read-only; ответы без секретов):
 
@@ -191,6 +214,21 @@ ssh vpsqa 'cd /opt/vpsqa && docker compose exec -T vlooper sh -c "curl --noproxy
 Ожидаемо: `/health` — `{"status": "ok"}`, через egress GitHub доступен, прямой запрос
 заблокирован (внутренняя сеть без выхода). Если egress не работает, бот не сможет
 общаться с Telegram, хотя `/health` останется зелёным.
+
+Проверка huefy (read-only; без секретов):
+
+```bash
+ssh vpsqa 'cd /opt/vpsqa && sha256sum /opt/vpsqa/models/huefy/huefy.q4_k_m.gguf'
+ssh vpsqa 'cd /opt/vpsqa && docker compose exec -T huefy-llama curl -fsS http://127.0.0.1:8080/health'
+ssh vpsqa 'cd /opt/vpsqa && docker compose exec -T huefy-bot python -c "import urllib.request; print(urllib.request.urlopen(\"http://huefy-llama:8080/health\").read().decode())"'
+ssh vpsqa 'cd /opt/vpsqa && docker compose port huefy-llama 8080'
+```
+
+Ожидаемо: SHA-256 совпадает с `huefy_model_sha256` из `vars.yml`; оба health-запроса
+возвращают `{"status":"ok"}`; `docker compose port` печатает пустую строку. Затем
+вручную напиши боту в личку и проверь `/chance`, `/mute`, `/unmute` в группе; для групп
+в @BotFather должен быть выключен Group Privacy. Для huefy нет HTTP-health: признак
+готовности — контейнер Up и ответ в Telegram.
 
 Локальные проверки перед пушем (без VPS): `make check`, `ansible-lint ansible/`,
 `squid -k parse` на `ansible/roles/files/files/squid.conf`, `git diff --check`.
@@ -214,10 +252,11 @@ ssh vpsqa 'curl -fsSL https://raw.githubusercontent.com/ai-vibeqodez/vlooper/spi
 - 1.4 реализован локально 2026-12-14 (роли `base`/`docker`/`ufw`/`files`/`cron`/`compose`,
   `vault.example.yml`, `make deploy` с vault). Шаги 5–7 выше — его live-проверка;
   до её выполнения шаг не отмечен `[x]`.
-- 1.5 в локальной версии поднимает только `vlooper` + `vlooper-egress` плюс инфраструктуру:
-  `vpsqa_enabled_apps: [vlooper]`, остальные боты временно выключены. Для запуска нужен
-  опубликованный образ `ghcr.io/ai-warevo/vlooper:2.0.1` (release workflow в репозитории
-  `vlooper`, пакет public).
+- 1.5 в локальной версии поднимает `vlooper` + `vlooper-egress` и `huefy-bot` +
+  `huefy-llama` плюс инфраструктуру: `vpsqa_enabled_apps: [vlooper, huefy]`, остальные
+  боты временно выключены. Для запуска нужны опубликованные образы
+  `ghcr.io/ai-warevo/vlooper:2.0.10` и `ghcr.io/ai-warevo/huefy-bot:0.1.0`; модель huefy
+  скачивается ролью `files` при деплое.
 - Дальше — live 1.4/1.5, затем остальные боты, бэкапы и мониторинг по PLAN.md.
 
 ## Если что-то упало

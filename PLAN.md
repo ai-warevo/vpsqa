@@ -20,8 +20,12 @@
 - ~~0.4. restic→S3~~ — снято решением владельца 2026-12-14: offsite-бэкапы не делаем.
 - [ ] **0.5. vlooper: V1 (релиз в GHCR).**
   *Файлы:* в репо vlooper — release-воркфлоу по образцу notekeeper (`VERSION`, образ `ghcr.io/ai-warevo/vlooper:{<ver>,latest}`), пакет **public** после первого пуша.
-  *Сделано локально:* `VERSION` = `2.0.1`, `.github/workflows/on_wfd__release.yml` (сборка, smoke, push только после smoke). 2.0.0 опубликован без `aiogram[proxy]`, поэтому Telegram-клиент падал на старте; 2.0.1 добавляет extra и регрессионный тест. Осталось: push в `main`, ручной запуск workflow, проверить, что пакет public.
+  *Сделано локально:* `VERSION` = `2.0.10`, `.github/workflows/on_wfd__release.yml` (сборка, smoke, push только после smoke). 2.0.1 добавил `aiogram[proxy]`; метрики SPEC §15 вошли в 2.0.10. Осталось: push в `main`, ручной запуск workflow, проверить, что пакет public.
   *Проверка:* анонимный `curl` manifest `ghcr.io/ai-warevo/vlooper:latest` = 200; `docker run --rm --entrypoint sh ghcr.io/ai-warevo/vlooper:<ver> -c 'opencode --version && python -c "import vlooper; import vlooper.__main__"'` отвечает.
+- [ ] **0.6. huefy: H1 (релиз в GHCR).**
+  *Файлы:* в репо huefy — `VERSION`, `on_wfd__release.yml`, образ `ghcr.io/ai-warevo/huefy-bot:{<ver>,latest}`, пакет **public** после первого пуша. Модель в образ не входит.
+  *Сделано локально:* `VERSION` = `0.1.0`, сборка `Dockerfile.bot` с pinned base, non-root uid 10001, smoke под read-only контейнером, push только после smoke. Осталось: push в `main`, ручной запуск workflow, проверить, что пакет public.
+  *Проверка:* `docker run --rm --entrypoint sh ghcr.io/ai-warevo/huefy-bot:0.1.0 -c 'python -c "import huefy_bot, huefy_core"'`; vpsqa скачивает модель по pinned SHA и поднимает `huefy-llama`.
 
 ---
 
@@ -31,7 +35,7 @@
   *Файлы:* `README.md`, `AGENTS.md` (правила по образцу соседних репо), `.gitignore` (`.env`, `configs/`, `secrets/`, `backups/`, `vault/`, `ansible/inventory.ini`, `*.vault-pass`), `.env.example` (полный контракт — SPEC §8, плейсхолдеры).
   *Зависит от:* —.
   *Проверка:* `git status` не показывает секреты-кандидаты; состав ключей `.env.example` == SPEC §8 (сверка глазами/скриптом в `make check`).
-  *Сделано 2026-12-14:* `.env.example` на 26 ключей SPEC §8; `scripts/check-env-example.sh` сверяет состав и вызывается из `make check`.
+  *Сделано 2026-12-14:* `.env.example` на 26 ключей SPEC §8 (27 с `HUEFY_VERSION`); `scripts/check-env-example.sh` сверяет состав и вызывается из `make check`.
 - [x] **1.2. Базовый compose + Makefile.**
   *Файлы:* `compose.yml` (пока 2 сервиса: `postgres`, `docker-socket-proxy`; сети `vpsqa_net`, `vlooper_net` (`internal: true`), `egress_net` (bridge), `tgws_net`; `name: vpsqa`; **без** `ports:`), `Makefile` (цели: `deploy up down ps logs pull backup restore check` — все сразу, скрипты подтянутся в следующих шагах).
   *Зависит от:* 1.1.
@@ -47,21 +51,22 @@
   *Файлы:* `ansible/inventory.example.ini` (host, ssh user/key), `ansible/site.yml` (base packages, Docker Engine, `/etc/docker/daemon.json` json-file 10m×3, UFW: только 22 + `${TG_PROXY_PORT}`, fail2ban, каталоги `/opt/vpsqa/{configs/smlq,configs/vlooper,secrets,vault,backups}` с правами из SPEC §6, **клон репо `vpsqa` в `/opt/vpsqa` (git module; код compose/bot/backup обновляется прогоном)**, cron `/etc/cron.d/vpsqa-backup` 04:00, `docker compose up -d`), `ansible/group_vars/all/vars.yml` (не-секретные переменные), `ansible/group_vars/all/vault.example.yml` (плейсхолдеры), локальный `ansible/group_vars/all/vault.yml` (ansible-vault, в `.gitignore`), `ansible/secrets.yml` (плейбук материализации), роли `ansible/roles/{base,docker,ufw,files,cron,compose}`, `Makefile` цель `deploy` (`ansible-playbook -i ansible/inventory.ini ansible/site.yml --ask-vault-pass`). Плейбук материализует `.env`, `configs/smlq/config.json`, `configs/vlooper/env`, `configs/vlooper/squid.conf` из vault-переменных; значения на хосте не генерируются.
   *Зависит от:* 1.1, 0.1 (VPS), control-машина с `ansible-core` + коллекция `community.general`.
   *Сделано 2026-12-14 (локально, live-прогон не выполнялся):* роли `base` (в т.ч. fail2ban + sshd jail, обработчики), `docker` (обработчики, применение до compose), `ufw` (22 + `tg_proxy_port`), `files` (каталоги/права, `.env`, `configs/vlooper/env`, `squid.conf`, deploy-ключ vault-репозитория для notekeeper; fail-fast по vault и DSN), `cron` (`/etc/cron.d/vpsqa-backup` 04:00, guard до 4.1), `compose` (adoption/git-клон и обновление `/opt/vpsqa`, `docker compose up -d`), `group_vars/all/vars.yml`, полный `vault.example.yml`, `make deploy` с `--ask-vault-pass`. `community.docker` не нужна: compose вызывается CLI. Локально: `make check` и `ansible-lint 26.11.1` — 0 нарушений; `squid -k parse` (Squid 7.7) — ок, пробный read-only запуск: `api.github.com` 200, `example.com` 403; шаблоны отрендерены с фиктивными значениями, состав ключей `.env`/`configs/vlooper/env` совпадает с контрактами, проверка DSN падает при несовпадении пароля.
-  *Отклонение (решение владельца 2026-12-14):* приложения кроме `vlooper` временно выключены через `vpsqa_enabled_apps: [vlooper]`. Секреты и конфиги `smlq`, `notekeeper`, `aw_devops_bot`, `tg-ws-proxy` не требуются и не материализуются; `.env` сохраняет контракт из 26 ключей, но секреты выключенных приложений в нём пустые. Конфиги и проверки вернутся при включении приложения.
+  *Отклонение (решение владельца 2026-12-14):* приложения кроме `vlooper` временно выключены через `vpsqa_enabled_apps: [vlooper]`. Секреты и конфиги `smlq`, `notekeeper`, `aw_devops_bot`, `tg-ws-proxy` не требуются и не материализуются; `.env` сохраняет контракт из 26 ключей (27 после добавления `HUEFY_VERSION`), но секреты выключенных приложений в нём пустые. Конфиги и проверки вернутся при включении приложения. С 2026-12-16 в список добавлен `huefy`.
   *Изменение (2026-12-14):* Deploy keys в организации `ai-warevo` отключены. Репозиторий `vpsqa` публичный, поэтому `compose` клонирует его по HTTPS, а `vpsqa_deploy_key` удалён из шаблона vault, проверок и роли `files`.
   *Проверка:* `ansible-lint` и `ansible-playbook --syntax-check` зелёные; на чистой машине прогон с паролем vault поднимает Docker/UFW/каталоги; повторный прогон — `changed=0`; `ansible-vault view` без пароля падает; `git grep` не находит значений; фейл-фаст для активных приложений при расхождении пароля DSN (сейчас `VLOOPER_DB_PASSWORD`); `configs/vlooper/env` — 0600; `squid -k parse` на конфиге проходит. *Осталось (владелец):* заполнить обязательные ключи vault, `make deploy HOST=vpsqa`, повторный прогон `changed=0`, проверки RUNBOOK шагов 5–7.
-- [ ] **1.5. Первый подъём: инфраструктура и только vlooper.**
-  *Действие:* `make deploy HOST=<host>` (ansible-playbook) — ставит хост и поднимает `postgres`, `docker-socket-proxy`, `vlooper` и `vlooper-egress`; `make up` — ручной compose для отладки.
-  *Зависит от:* 1.2–1.4, **0.5** (публичный образ vlooper).
-  *Проверка:* `docker compose ps` — postgres healthy, socket-proxy Up, vlooper healthy, vlooper-egress Up, других ботов нет; `pg_isready` внутри сети; vlooper отвечает на `:8090/health`; повторный `make deploy` — `changed=0`.
+- [ ] **1.5. Первый подъём: инфраструктура, vlooper и huefy.**
+  *Действие:* `make deploy HOST=<host>` (ansible-playbook) — ставит хост и поднимает `postgres`, `docker-socket-proxy`, `vlooper`, `vlooper-egress`, `huefy-llama` и `huefy-bot`; `make up` — ручной compose для отладки.
+  *Зависит от:* 1.2–1.4, **0.5** (публичный образ vlooper), **0.6** (публичный образ huefy).
+  *Проверка:* `docker compose ps` — postgres healthy, socket-proxy Up, vlooper healthy, vlooper-egress Up, huefy-llama healthy, huefy-bot Up, других ботов нет; `pg_isready` внутри сети; vlooper отвечает на `:8090/health`; модель huefy совпадает по SHA; повторный `make deploy` — `changed=0`.
 
 ---
 
 ## Фаза 2 — сервисы приложений: секреты, конфиги, прокси, мониторинг
 
-> Решение владельца 2026-12-14: первым и единственным приложением в 1.5 становится
-> `vlooper`; `smlq_sfw`, `notekeeper`, `aw_devops_bot` и `tg-ws-proxy` временно выключены
-> (`vpsqa_enabled_apps: [vlooper]`) и включаются по одному после его live-проверки.
+> Решение владельца 2026-12-14: первым приложением в 1.5 становится `vlooper`; с
+> 2026-12-16 рядом с ним в стек добавлен `huefy` (модель на хосте, CPU-инференс).
+> `smlq_sfw`, `notekeeper`, `aw_devops_bot` и `tg-ws-proxy` временно выключены
+> (`vpsqa_enabled_apps: [vlooper, huefy]`) и включаются по одному после live-проверки.
 > Шаги 2.1–2.5 остаются в силе для последующих включений.
 
 - [ ] **2.1. smlq_sfw в стеке.**
@@ -100,7 +105,7 @@
 - [ ] **3.2. Инспекция Docker: /status и /logs.**
   *Файлы:* `bot/src/aw_devops_bot/docker_api.py` (state/health/logs через socket-proxy), `status.py` (PromQL к Prometheus + контейнеры + версии + возраст бэкапа из `backups`), `telegram/handlers.py` (+ whitelist, silent drop), `telegram/keyboards.py` (`dp:` ≤64 байта).
   *Зависит от:* 3.1, 2.5 (Prometheus для /status).
-  *Проверка:* `/status` возвращает метрики хоста (CPU/RAM/диск ≠ пусто), 11 сервисов с health и версиями; `/logs smlq_sfw 20` присылает хвост; чужой аккаунт — тишина.
+  *Проверка:* `/status` возвращает метрики хоста (CPU/RAM/диск ≠ пусто), 13 сервисов с health и версиями; `/logs smlq_sfw 20` присылает хвост; чужой аккаунт — тишина.
 - [ ] **3.3. Деплой и откат.**
   *Файлы:* `compose_runner.py` (pull / `up -d --no-deps`, env-override версий, **subprocess без shell**, белый список сервисов: `smlq_sfw`, `notekeeper-mcp`, `notekeeper-bot`, `vlooper`), `deploy.py` (двухфазный флоу, health-gate 120 с, отчёт, запись в `deploys`, атомарная пара notekeeper, отдельный vlooper, regex тега — SPEC §9).
   *Зависит от:* 3.2, 2.1–2.3, 2.6 (цели деплоя подняты).
@@ -131,7 +136,7 @@
   *Зависит от:* 1.1–4.3 (доки фиксируют фактическое состояние).
   *Проверка:* свежий оператор проходит RUNBOOK с нуля на чистом VPS без подсказок (репетиция на втором контуре — опционально).
 - [ ] **4.5. Финальная приёмка — по чеклисту SPEC §14.**
-  *Действие:* прогнать все 13 пунктов (ports, 11/11 health, 5/5 targets, команды бота, deploy/rollback E2E включая vlooper, backup/restore-тест, ссылка прокси, изоляция/egress, идемпотентность плейбука, пересоздание на чистой машине, алерты).
+  *Действие:* прогнать все 13 пунктов (ports, 13/13 health, 5/5 targets, команды бота, deploy/rollback E2E включая vlooper, backup/restore-тест, ссылка прокси, изоляция/egress, идемпотентность плейбука, пересоздание на чистой машине, алерты).
   *Зависит от:* всё выше + 0.2, 0.3, 0.5.
   *Проверка:* чеклист закрыт полностью; стек считается продом.
 

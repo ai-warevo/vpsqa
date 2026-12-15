@@ -1,28 +1,29 @@
 # SPEC.md — `vpsqa`: контракт результата (что делаем)
 
 > Единственный источник истины по «что». Порядок работ — [PLAN.md](PLAN.MD).
-> Версия контракта v3.4 — Q1–Q10 и D1–D6 закрыты grill-интервью 2026-12-12; v3.2
+> Версия контракта v3.5 — Q1–Q10 и D1–D6 закрыты grill-интервью 2026-12-12; v3.2
 > добавила `vlooper_db`/`vlooper_user` (общий Postgres), v3.3 — сервис `vlooper`,
 > изолированную сеть `vlooper_net` и egress-прокси `vlooper-egress`, v3.4 — Ansible-
-> провижининг и локальный `ansible-vault`-файл вне git как единственный источник секретов.
+> провижининг и локальный `ansible-vault`-файл вне git как единственный источник секретов,
+> v3.5 — приложение `huefy` (`huefy-bot` + `huefy-llama`, модель на хосте).
 
 ## 1. Границы
 
 `vpsqa` = единый IaC-стек одного VPS: общий Postgres, мониторинг (Prometheus, без Grafana), деплой/откат кнопкой из Telegram, бэкапы с доставкой в чат, MTProto-прокси для телефона. Разворачивание — идемпотентный Ansible-плейбук с control-машины админа; секреты существуют только в локальном `ansible-vault`-файле вне git (в репо — шаблон с плейсхолдерами), plaintext-значений нет ни в git, ни в переписке.
 
-**Осознанно НЕ входит** (вернуть по запросу): Grafana, Loki/Dozzle, WireGuard, MTProto для ботов, llama.cpp/ComfyUI/tts, домен/реверс-прокси, CI для самого vpsqa, авто-откат при упавшем health, отдельные рендер-скрипты конфигов (материализацию файлов делает Ansible).
+**Осознанно НЕ входит** (вернуть по запросу): Grafana, Loki/Dozzle, WireGuard, MTProto для ботов, ComfyUI/tts (llama.cpp используется только как `huefy-llama`), домен/реверс-прокси, CI для самого vpsqa, авто-откат при упавшем health, отдельные рендер-скрипты конфигов (материализацию файлов делает Ansible).
 
 ## 2. Хост и топология
 
 - VPS: текущие провайдер, площадка, железо и альтернативы — [docs/HOSTING.md](docs/HOSTING.md). Контрактный минимум — 4 vCPU / **16 ГБ** RAM / 100 ГБ; 16 ГБ — под vlooper с OpenCode и тестами, 8 ГБ для стека мало. Поддержаны **Ubuntu 24.04/26.04 LTS** amd64, KVM, IPv4, без GPU. Нужны 22/tcp (SSH) и 9999/tcp (tg-ws-proxy); SMTP/SIP стек не использует.
 - Provisioning: `ansible-playbook ansible/site.yml` с control-машины (ноутбук) по SSH; поддержаны Ubuntu LTS 24.04/26.04 amd64; повторный прогон — `no-op` (идемпотентность), любая другая машина = новый `inventory` + тот же плейбук.
-- Ресурсный бюджет (оценка, уточняется в Phase 8): лимиты контейнеров ≈ 8.8 ГиБ; ожидаемый пик при одной задаче vlooper ≈ 5.5–6 ГиБ в контейнерах + ~0.7 ГиБ хост; на 16 ГиБ остаётся 8–9 ГиБ под page cache, на 8 ГиБ сумма лимитов и хост уже не помещаются. Диск: ОС+образы+кэш ≈ 10–13 ГиБ, данные/логи/воркспейсы/бэкапы — переменная; 100 ГиБ минимум, 200+ предпочтительно. Swap 4 ГиБ — страховка, не замена RAM.
+- Ресурсный бюджет (оценка, уточняется в Phase 8): лимиты контейнеров ≈ 11.1 ГиБ (из них huefy ≈ 2.25 ГиБ); ожидаемый пик при одной задаче vlooper ≈ 5.5–6 ГиБ в контейнерах + ~0.7 ГиБ хост; на 16 ГиБ остаётся ~4–5 ГиБ под page cache, на 8 ГиБ сумма лимитов и хост уже не помещаются. Диск: ОС+образы+кэш ≈ 10–13 ГиБ, данные/логи/воркспейсы/бэкапы и модель huefy (≈ 0.4 ГиБ) — переменная; 100 ГиБ минимум, 200+ предпочтительно. Swap 4 ГиБ — страховка, не замена RAM.
 - Один Docker Engine, один compose-проект `name: vpsqa`.
-- Четыре сети: `vpsqa_net` — весь стек, **ноль published-портов**; `tgws_net` — только `tg-ws-proxy` (изолирован от стека); `vlooper_net` (`internal: true`) — только `vlooper`, без прямого выхода наружу; `egress_net` — обычный bridge только для `vlooper-egress` (выход в интернет, доступа к стеку нет).
+- Пять сетей: `vpsqa_net` — весь стек, **ноль published-портов**; `tgws_net` — только `tg-ws-proxy` (изолирован от стека); `vlooper_net` (`internal: true`) — только `vlooper`, без прямого выхода наружу; `egress_net` — обычный bridge только для `vlooper-egress` (выход в интернет, доступа к стеку нет); `huefy_net` (`internal: true`) — только `huefy-bot` и `huefy-llama`.
 - Агент vlooper выходит в интернет **только** через `vlooper-egress` (HTTP-прокси с allowlist доменов); `postgres` (только для `vlooper_db`), `aw_devops_bot` и `prometheus` подключены к `vlooper_net` вторыми сетями — БД, health и scrape.
 - Наружу: **22/tcp (SSH)** и **9999/tcp (tg-ws-proxy)** — единственный published-порт compose.
 - Боты ходят в Telegram **напрямую** («пока» — путь расширения в §11).
-- Внешние зависимости: Telegram API (исходящий), внешний LLM API (chat — vlooper/smlq/notekeeper, embeddings — smlq/notekeeper), GitHub API и GHCR (ветки/PR vlooper, образы), приватный vault-репо (SSH deploy key RW).
+- Внешние зависимости: Telegram API (исходящий), внешний LLM API (chat — vlooper/smlq/notekeeper, embeddings — smlq/notekeeper), Hugging Face (модель huefy при деплое, закреплена по ревизии и SHA-256), GitHub API и GHCR (ветки/PR vlooper, образы), приватный vault-репо (SSH deploy key RW).
 
 ```
                     ┌────────────── vpsqa_net (без публикации портов) ──────────────────────┐
@@ -75,6 +76,10 @@
 выходит только через `vlooper-egress` — в allowlist также `api.telegram.org`, хосты
 провайдеров моделей из `providers.yaml` (`api.deepseek.com`, `api.z.ai`, `tokenplan.su`).
 
+`huefy-bot` входит в `vpsqa_net` для Telegram и в `huefy_net` для модели; `huefy-llama`
+доступен только из `huefy_net`, порт наружу не публикуется, модель читается с хоста
+read-only.
+
 ## 3. Инвентарь портов
 
 | Порт | Кто | Наружу? |
@@ -88,6 +93,7 @@
 | 9090 | smlq_sfw (/metrics + /health) | нет |
 | 4242 | notekeeper-mcp (/health + /metrics) | нет |
 | 8080 | notekeeper-bot (/health + /metrics, задача N8) | нет |
+| 8080 | huefy-llama (/health, только `huefy_net`) | нет |
 | 8090 | vlooper (/health + /metrics) | нет |
 | 1443 | tg-ws-proxy (внутренний listen) | нет (наружу через 9999) |
 
@@ -106,8 +112,10 @@
 | `tg-ws-proxy` | `build: https://github.com/Flowseal/tg-ws-proxy.git#<commit-sha>` | **tgws_net** | — | `TG_WS_PROXY_HOST=0.0.0.0`, `TG_WS_PROXY_PORT=1443`, `TG_WS_PROXY_SECRET` (обязателен — иначе random при каждом старте), `TG_WS_PROXY_DC_IPS` (дефолт) | по логам (`tg://proxy`) | — |
 | `vlooper` | `ghcr.io/ai-warevo/vlooper:${VLOOPER_VERSION}` (public после V1) | **vlooper_net** (второй сетью у postgres/aw_devops_bot/prometheus) | `vlooper_data:/data`; `configs/vlooper/env` через `env_file` | `DB_DSN`, `VLOOPER_*` из `configs/vlooper/env`, `TZ` | `:8090/health` + `:8090/metrics` | postgres(healthy) |
 | `vlooper-egress` | `ubuntu/squid` (digest, пин при генерации) | vlooper_net + **egress_net** | `configs/vlooper/squid.conf:ro` | `--foreground` | `squid -k check` | — |
+| `huefy-llama` | `ghcr.io/ggml-org/llama.cpp:server` (digest) | **huefy_net** (internal) | `models/huefy:/models:ro` | `--model`, `--alias huefy`, `--ctx-size 512` | `:8080/health` | — |
+| `huefy-bot` | `ghcr.io/ai-warevo/huefy-bot:${HUEFY_VERSION}` (public после H1) | vpsqa_net + **huefy_net** | — | `BOT_TOKEN`, `LLM_BASE_URL=http://huefy-llama:8080/v1`, `GROUP_*` из `configs/huefy/env` | — (long polling; `restart: unless-stopped`) | huefy-llama(healthy) |
 
-Политика запуска: `restart: unless-stopped` у всех; `smlq_sfw`, `vlooper`, `vlooper-egress` — `read_only: true` + tmpfs `/tmp`; `vlooper` — uid 10001, `cap_drop: ALL`, `no-new-privileges`, volume только `/data`. Лимиты памяти: postgres 768M, prometheus 512M, node-exporter 64M, socket-proxy 64M, aw_devops_bot 256M, smlq_sfw 2G, notekeeper-mcp 384M, notekeeper-bot 384M, tg-ws-proxy 256M, **vlooper 4G, vlooper-egress 128M** (сумма лимитов ≈ 8.8 ГиБ на 16 ГБ; уточнение на генерации контракт не меняет). Готовность — только через healthcheck-условия, не порядок запуска.
+Политика запуска: `restart: unless-stopped` у всех; `smlq_sfw`, `vlooper`, `vlooper-egress`, `huefy-bot` — `read_only: true` + tmpfs `/tmp`; `vlooper` и `huefy-bot` — uid 10001, `cap_drop: ALL`, `no-new-privileges`; `vlooper` volume только `/data`. `huefy-llama` — без публикации порта, только в `huefy_net`, `cap_drop: ALL`, `no-new-privileges`, модель read-only. Лимиты памяти: postgres 768M, prometheus 512M, node-exporter 64M, socket-proxy 64M, aw_devops_bot 256M, smlq_sfw 2G, notekeeper-mcp 384M, notekeeper-bot 384M, tg-ws-proxy 256M, **vlooper 4G, vlooper-egress 128M, huefy-llama 2G, huefy-bot 256M** (сумма лимитов ≈ 11.1 ГиБ на 16 ГБ; уточнение на генерации контракт не меняет). Готовность — только через healthcheck-условия, не порядок запуска.
 
 ## 5. docker-socket-proxy — allowlist (deny-by-default)
 
@@ -129,6 +137,8 @@
 | `/opt/vpsqa/configs/vlooper/env` | vlooper (compose `env_file`) | — | **0600** |
 | `/opt/vpsqa/configs/vlooper/providers.yaml` | vlooper → `/etc/vlooper/providers.yaml` | **RO** | 0644 |
 | `/opt/vpsqa/configs/vlooper/squid.conf` | vlooper-egress → `/etc/squid/squid.conf` | **RO** | 0644 |
+| `/opt/vpsqa/configs/huefy/env` | huefy-bot (compose `env_file`) | — | **0600** |
+| `/opt/vpsqa/models/huefy` | huefy-llama → `/models` | **RO** | dir 0755, файл **0444** |
 | `vlooper_data` (named volume) | vlooper → `/data` | **RW** | — |
 
 Бот видит **только** `compose.yml`, `.env`, `backups/` — `vault/`, `configs/` (включая `configs/vlooper/env`), `secrets/` ему недоступны.
@@ -169,24 +179,25 @@ CREATE TABLE backups (
 
 ## 8. Секреты и конфиги (нативные формы, источник — локальный `ansible-vault`)
 
-**Источник истины — локальный `ansible/group_vars/all/vault.yml`, зашифрованный `ansible-vault` (в `.gitignore`, только на control-машине).** В репо лежит только шаблон `ansible/group_vars/all/vault.example.yml` с плейсхолдерами `CHANGE_ME`. Плейбук `ansible/secrets.yml` материализует значения в три нативных файла на хосте. Plaintext-секретов нет ни в git, ни в чате, ни в переписке с агентом; в примерах — только плейсхолдеры.
+**Источник истины — локальный `ansible/group_vars/all/vault.yml`, зашифрованный `ansible-vault` (в `.gitignore`, только на control-машине).** В репо лежит только шаблон `ansible/group_vars/all/vault.example.yml` с плейсхолдерами `CHANGE_ME`. Плейбук `ansible/secrets.yml` материализует значения в четыре нативных файла на хосте. Plaintext-секретов нет ни в git, ни в чате, ни в переписке с агентом; в примерах — только плейсхолдеры.
 
-**Три файла на хосте, каждый в форме своего потребителя:**
+**Четыре файла на хосте, каждый в форме своего потребителя:**
 
 | Файл на VPS | Читают | Содержимое |
 |---|---|---|
 | `/opt/vpsqa/.env` (0600) | compose, aw_devops_bot, backup.sh | инфра + notekeeper + бот + прокси (таблица ниже); vlooper — только версия и пароль БД |
 | `/opt/vpsqa/configs/smlq/config.json` (0600) | только smlq_sfw | все секреты smlq в его формате: `telegram.api_id/api_hash/tdlib_db_key/husband_user_id`, `telegram.proxy=""`, `llm.endpoint/api_key/model`, `embedding_*`, `storage.dsn`, `metrics_bind=0.0.0.0:9090` |
 | `/opt/vpsqa/configs/vlooper/env` (0600) | только vlooper (compose `env_file`) | `TG_BOT_TOKEN`, `TG_ALLOWED_USER_IDS`, `TG_CHAT_ID`, `GH_TOKEN_ENGINEER`, `GH_TOKEN_REVIEWER`, `DEEPSEEK_API_KEY`, `TOKENPLAN_API_KEY`, `ZAI_API_KEY`, `MODEL_PROVIDERS_PATH`, `DB_DSN` (пароль = `VLOOPER_DB_PASSWORD`), `HTTP_PROXY`/`HTTPS_PROXY=http://vlooper-egress:3128`, `ORG/BOT_LOGIN/REVIEWER_LOGIN`, `TZ` |
+| `/opt/vpsqa/configs/huefy/env` (0600) | только huefy-bot (compose `env_file`) | `BOT_TOKEN`, `LLM_BASE_URL=http://huefy-llama:8080/v1`, `LLM_API_KEY` пустой, `LLM_MODEL=huefy`, `GROUP_REPLY_PROB`, `GROUP_COOLDOWN_SEC`, `GROUP_MIN_TEXT_LEN`, `GROUP_MAX_TEXT_LEN`, `GROUP_MIN_WORD_LEN`, `TZ` |
 | `/opt/vpsqa/configs/vlooper/providers.yaml` (0644) | только vlooper → `/etc/vlooper/providers.yaml` (RO) | `default_model`/`escalated_model`, карта `providers` с `api`, `base_url`, `api_key_env`, `models`; без секретов |
 
-**Почему секреты vlooper отдельно:** `.env` читают compose, `aw_devops_bot` и `backup.sh`. GitHub-PAT (запись в форк, создание PR) и ключи модели (`DEEPSEEK_API_KEY`, `TOKENPLAN_API_KEY`, `ZAI_API_KEY`) в этот файл не кладутся, чтобы компрометация deploy-бота не давала доступ к GitHub; в общем `.env` остаются только `VLOOPER_VERSION` и `VLOOPER_DB_PASSWORD` (нужны postgres/инициализации и деплою).
+**Почему секреты vlooper отдельно:** `.env` читают compose, `aw_devops_bot` и `backup.sh`. GitHub-PAT (запись в форк, создание PR) и ключи модели (`DEEPSEEK_API_KEY`, `TOKENPLAN_API_KEY`, `ZAI_API_KEY`) в этот файл не кладутся, чтобы компрометация deploy-бота не давала доступ к GitHub; в общем `.env` остаются только `VLOOPER_VERSION` и `VLOOPER_DB_PASSWORD` (нужны postgres/инициализации и деплою). Токен huefy (`BOT_TOKEN`) лежит только в `configs/huefy/env`, в общем `.env` остаётся лишь `HUEFY_VERSION`.
 
 **Контракт `.env.example`** (секреты ≠ версии):
 
 | Группа | Ключи | Тип |
 |---|---|---|
-| Версии (не секреты) | `SMLQ_VERSION`, `NOTEKEEPER_VERSION`, `VLOOPER_VERSION` (голые semver-теги; откат = env-override процесса, `.env` бот не редактирует) | пины |
+| Версии (не секреты) | `SMLQ_VERSION`, `NOTEKEEPER_VERSION`, `VLOOPER_VERSION`, `HUEFY_VERSION` (голые semver-теги; откат = env-override процесса, `.env` бот не редактирует) | пины |
 | Инфра-секреты | `TZ=Asia/Krasnoyarsk`, `POSTGRES_PASSWORD`, `SMLQ_DB_PASSWORD`, `NOTEKEEPER_DB_PASSWORD`, `VPSQA_DB_PASSWORD`, `VLOOPER_DB_PASSWORD` | секреты |
 | notekeeper | `TG_BOT_TOKEN`, `TG_ALLOWED_USER_IDS` (плейсхолдер), `AI_LLM_URL`, `AI_API_KEY`, `AI_LLM_MODEL`, `AI_EMBED_URL`, `AI_EMBED_API_KEY`, `AI_EMBED_MODEL`, `VAULT_HOST_PATH=/opt/vpsqa/vault`, `VAULT_REPO_URL`, `VAULT_SSH_KEY_PATH=/opt/vpsqa/secrets/vault_ed25519`, `VAULT_GIT_SYNC_INTERVAL_SEC=300` | секреты + адреса |
 | aw_devops_bot | `AW_DEVOPS_BOT_TOKEN`, `ADMIN_TG_ID` (whitelist, остальным silent drop) | секреты |
@@ -291,13 +302,16 @@ docker compose up -d smlq_sfw
 - **V1** — релизный воркфлоу GHCR (блокирует деплой vlooper): `VERSION` + образ `ghcr.io/ai-warevo/vlooper:{<ver>,latest}`, public после первого пуша.
 - **V2** — egress: OpenCode должен уважать `HTTP(S)_PROXY`; если нет — прокси заменяется iptables-правилом по IP контейнера, SPEC §2.
 
+**huefy (контракт — в его репо: README.md):**
+- **H1** — релизный воркфлоу GHCR (блокирует деплой huefy): `VERSION` + образ `ghcr.io/ai-warevo/huefy-bot:{<ver>,latest}`, public после первого пуша. Модель в образ не входит; vpsqa скачивает её по закреплённым ревизии и SHA-256.
+
 ## 14. Критерии приёмки стека (final gate)
 
 1. `make check` зелёный: `docker compose config -q`, shellcheck всех скриптов, `ansible-lint` и `ansible-playbook --syntax-check`.
 2. `docker ps --format '{{.Names}} {{.Ports}}'`: **единственный** published-порт — `0.0.0.0:9999→1443` (tg-ws-proxy); больше ничего.
-3. 11/11 сервисов Up/healthy (`docker compose ps`).
+3. 13/13 сервисов Up/healthy (`docker compose ps`), включая `huefy-llama`; `huefy-bot` работает без HTTP-health.
 4. Prometheus: 5/5 целей `up` (`smlq_sfw:9090`, `notekeeper-bot:8080`, `notekeeper-mcp:4242`, `vlooper:8090`, `node-exporter:9100`).
-5. Health-эндпоинты: smlq `/health` = authorized+connected; notekeeper-bot `:8080/health` и `:8080/metrics` (один порт); mcp `:4242/health`; vlooper `:8090/health` и `:8090/metrics`; `/metrics` всех приложений отвечают 200.
+5. Health-эндпоинты: smlq `/health` = authorized+connected; notekeeper-bot `:8080/health` и `:8080/metrics` (один порт); mcp `:4242/health`; vlooper `:8090/health` и `:8090/metrics`; huefy-llama `:8080/health`; `/metrics` всех приложений отвечают 200. У huefy-bot HTTP-эндпоинта нет: готовность — Up и ответ в Telegram.
 6. Бот для `ADMIN_TG_ID`: `/status` (метрики хоста + контейнеры + версии), `/logs`, `/proxy` (ссылка совпадает с env), `/backup` (файл ≤50 МБ приходит); чужой Telegram — silent drop.
 7. Деплой E2E: `/deploy <project> <текущий тег>` → Approve → health-gate → отчёт; `/rollback` → предыдущий тег → обратно; notekeeper перекатывается парой; vlooper деплоится и откатывается отдельным сервисом (health-gate `:8090`).
 8. Бэкап: ручной `backup.sh` → 4 дампа + 2 tar + строка в `backups`; `/backup` доставляет файл; **restore-тест на локальной машине** из файлов, полученных через `/backup` (pg_restore --clean + распаковка) — validates оба механизма.

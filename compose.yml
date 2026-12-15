@@ -1,8 +1,7 @@
-# vpsqa stack. Infra: postgres + docker-socket-proxy; app: vlooper + vlooper-egress.
-# Only vlooper is enabled for the staged rollout (PLAN 2.6a); smlq_sfw, notekeeper,
-# aw_devops_bot and tg-ws-proxy are added later. Networks and service contracts:
-# SPEC §2, §4, §5. No published ports: the only future published port is
-# tg-ws-proxy 9999/tcp (SPEC §3).
+# vpsqa stack. Infra: postgres + docker-socket-proxy; apps: vlooper + vlooper-egress,
+# huefy-bot + huefy-llama. smlq_sfw, notekeeper, aw_devops_bot and tg-ws-proxy are added
+# later. Networks and service contracts: SPEC §2, §4, §5. No published ports: the only
+# future published port is tg-ws-proxy 9999/tcp (SPEC §3).
 name: vpsqa
 
 services:
@@ -144,6 +143,64 @@ services:
       retries: 5
       start_period: 10s
 
+  # Huefy inference is CPU-only on this host. The upstream server image is pinned by
+  # digest because the `server` tag moves. Only the bot joins its internal network.
+  huefy-llama:
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:d7bc6cb6d0c55b20fa7e61fc2dc1398190b89e8911b9cac146fe2aee7a9efcbe
+    restart: unless-stopped
+    command:
+      - --model
+      - /models/huefy.q4_k_m.gguf
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --alias
+      - huefy
+      - --ctx-size
+      - "512"
+    volumes:
+      - ./models/huefy:/models:ro
+    networks:
+      - huefy_net
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # Huefy answers Telegram by long polling. It reaches the model over the internal
+  # network and only this bot is on both networks; no HTTP endpoint is exposed.
+  huefy-bot:
+    image: ghcr.io/ai-warevo/huefy-bot:${HUEFY_VERSION:?HUEFY_VERSION is required}
+    restart: unless-stopped
+    env_file:
+      - path: configs/huefy/env
+        required: false
+    networks:
+      - vpsqa_net
+      - huefy_net
+    depends_on:
+      huefy-llama:
+        condition: service_healthy
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 128
+
 volumes:
   pg_data:
   vlooper_data:
@@ -153,4 +210,6 @@ networks:
   vlooper_net:
     internal: true
   egress_net:
+  huefy_net:
+    internal: true
   tgws_net:
