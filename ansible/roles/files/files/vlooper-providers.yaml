@@ -5,10 +5,10 @@
 # Provider with api: openai-completions or anthropic-messages.
 # package/canonical are optional OpenCode runtime overrides.
 
-# default_model: tokenplan/deepseek-v4-pro
-# escalated_model: tokenplan/deepseek-v4-pro
-default_model: deepseek/deepseek-flash#high
-escalated_model: deepseek/deepseek-v4-pro#high
+default_model: tokenplan/deepseek-v4-pro
+escalated_model: tokenplan/deepseek-v4-pro
+# default_model: deepseek/deepseek-flash#high
+# escalated_model: deepseek/deepseek-v4-pro#high
 
 
 providers:
