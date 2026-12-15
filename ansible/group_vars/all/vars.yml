@@ -26,7 +26,7 @@ vault_host_path: "/opt/vpsqa/vault"
 vault_ssh_key_path: "/opt/vpsqa/secrets/vault_ed25519"
 vault_git_sync_interval_sec: 300
 
-# vlooper: публичные логины/org и не-секретный runtime из SPEC vlooper §17.
+# vlooper: публичные логины/org и не-секретный runtime из vlooper .env.example.
 vlooper_org: "ai-warevo"
 vlooper_owner_login: "loktionov129"
 vlooper_bot_login: "ai-vibeqodez"

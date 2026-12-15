@@ -145,7 +145,7 @@
 | `smlq_db` | smlq_sfw | свои миграции при старте (задача S1, шов `IMemoryStore`) |
 | `notekeeper_db` | notekeeper-mcp | `apply_migrations()` при старте (уже есть) |
 | `vpsqa_db` | aw_devops_bot | `bot/migrations/0001_state.sql` при старте |
-| `vlooper_db` | vlooper | свои SQL-миграции при старте (SPEC vlooper §12; `schema_migrations`, advisory lock) |
+| `vlooper_db` | vlooper | свои SQL-миграции при старте (`schema_migrations`, advisory lock) |
 
 **Схема state бота (`vpsqa_db`):**
 ```sql
@@ -287,9 +287,9 @@ docker compose up -d smlq_sfw
 - **N8** — **один порт бота**: `/metrics` в aiohttp-приложение через `generate_latest()` (без новых зависимостей), удалить `MetricsServer`/`tg_metrics_port`/`TG_METRICS_PORT`/публикацию 9091; цель его локального prometheus → `notekeeper-bot:8080`.
 - **N7** (будущее, вне v1) — SOCKS5-сайдкар, если боты потеряют прямой доступ к Telegram.
 
-**vlooper (контракт — в его репо: SPEC.md/PLAN.md):**
+**vlooper (контракт — в его репо: README.md):**
 - **V1** — релизный воркфлоу GHCR (блокирует деплой vlooper): `VERSION` + образ `ghcr.io/ai-warevo/vlooper:{<ver>,latest}`, public после первого пуша.
-- **V2** — egress: OpenCode должен уважать `HTTP(S)_PROXY` (Phase 0 vlooper); если нет — прокси заменяется iptables-правилом по IP контейнера, SPEC §2.
+- **V2** — egress: OpenCode должен уважать `HTTP(S)_PROXY`; если нет — прокси заменяется iptables-правилом по IP контейнера, SPEC §2.
 
 ## 14. Критерии приёмки стека (final gate)
 
