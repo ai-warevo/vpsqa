@@ -41,10 +41,12 @@
 
 - name: Bring up the compose stack
   ansible.builtin.command:
-    cmd: docker compose up -d
+    cmd: docker compose up -d --remove-orphans
     chdir: /opt/vpsqa
   register: compose_up
   changed_when: >-
     'Created' in (compose_up.stdout ~ compose_up.stderr) or
     'Started' in (compose_up.stdout ~ compose_up.stderr) or
-    'Recreated' in (compose_up.stdout ~ compose_up.stderr)
+    'Recreated' in (compose_up.stdout ~ compose_up.stderr) or
+    'Removing' in (compose_up.stdout ~ compose_up.stderr) or
+    'Removed' in (compose_up.stdout ~ compose_up.stderr)

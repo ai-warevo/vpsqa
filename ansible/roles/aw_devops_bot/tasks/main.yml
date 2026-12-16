@@ -1,0 +1,113 @@
+---
+# Host-сервис, не compose-приложение: роль ставится всегда, независимо от
+# vpsqa_enabled_apps. Бинарь уже собран на control-машине, здесь только
+# копирование и настройка systemd.
+- name: Prebuilt bot binary exists on the control machine
+  ansible.builtin.stat:
+    path: "{{ aw_devops_bot_binary }}"
+  delegate_to: localhost
+  become: false
+  register: aw_devops_bot_binary_stat
+  run_once: true
+
+- name: Bot binary must be built before deploy
+  ansible.builtin.assert:
+    that:
+      - aw_devops_bot_binary_stat.stat.exists
+      - aw_devops_bot_binary_stat.stat.isreg
+    fail_msg: "Нет {{ aw_devops_bot_binary }}. Соберите бинарь: make bot-build"
+    quiet: true
+
+- name: Bot target is x86_64
+  ansible.builtin.assert:
+    that:
+      - ansible_architecture == 'x86_64'
+    fail_msg: "aw_devops_bot собран для x86_64"
+    quiet: true
+
+- name: Bot vault variables are filled in
+  ansible.builtin.assert:
+    that:
+      - lookup('vars', item, default='__MISSING__') != '__MISSING__'
+      - lookup('vars', item, default='') | string | length > 0
+      - "'CHANGE_ME' not in (lookup('vars', item, default='') | string)"
+    fail_msg: "{{ item }} не заполнен в ansible-vault (make vault-edit)"
+    quiet: true
+  loop:
+    - aw_devops_bot_token
+    - aw_devops_bot_password
+
+- name: Bot token is non-empty and password is long enough
+  ansible.builtin.assert:
+    that:
+      - aw_devops_bot_token | string | trim | length > 0
+      - aw_devops_bot_password | string | length >= 16
+    fail_msg: "aw_devops_bot_token должен быть заполнен, пароль — не короче 16 символов"
+    quiet: true
+
+- name: Host bot configuration directory
+  ansible.builtin.file:
+    path: /etc/aw-devops-bot
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Host bot binary
+  ansible.builtin.copy:
+    src: "{{ aw_devops_bot_binary }}"
+    dest: /usr/local/bin/aw-devops-bot
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart aw_devops_bot
+
+- name: Host bot configuration
+  ansible.builtin.copy:
+    dest: /etc/aw-devops-bot/config.json
+    content: >-
+      {{
+        {
+          'bot_token': aw_devops_bot_token | string | trim,
+          'admin_id': telegram_owner_ids[0],
+          'password': aw_devops_bot_password | string,
+        } | to_nice_json
+      }}
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart aw_devops_bot
+
+- name: Host bot systemd unit
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/aw_devops_bot.service
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=aw_devops_bot root shell over Telegram
+      Wants=network-online.target
+      After=network-online.target
+
+      [Service]
+      Type=simple
+      User=root
+      ExecStart=/usr/local/bin/aw-devops-bot
+      Restart=on-failure
+      RestartSec=5
+      # No EnvironmentFile: token and password live only in /etc/aw-devops-bot/config.json.
+
+      [Install]
+      WantedBy=multi-user.target
+  notify: Restart aw_devops_bot
+
+- name: Apply aw_devops_bot unit and configuration changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Host bot service
+  ansible.builtin.systemd:
+    name: aw_devops_bot
+    enabled: true
+    state: started

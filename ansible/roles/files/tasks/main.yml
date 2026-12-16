@@ -9,10 +9,10 @@
     that:
       - vpsqa_enabled_apps is sequence
       - vpsqa_enabled_apps is not string
-      - "(vpsqa_enabled_apps | difference(['vlooper', 'huefy', 'smlq', 'notekeeper', 'aw_devops', 'tg_ws_proxy'])) | length == 0"
+      - "(vpsqa_enabled_apps | difference(['vlooper', 'huefy', 'smlq', 'notekeeper', 'tg_ws_proxy'])) | length == 0"
       - "'vlooper' in vpsqa_enabled_apps"
       - "'huefy' in vpsqa_enabled_apps"
-    fail_msg: "vpsqa_enabled_apps: допустимы vlooper/huefy/smlq/notekeeper/aw_devops/tg_ws_proxy; vlooper и huefy обязательны"
+    fail_msg: "vpsqa_enabled_apps: допустимы vlooper/huefy/smlq/notekeeper/tg_ws_proxy; vlooper и huefy обязательны"
     quiet: true
 
 - name: Common and database vault variables are filled in
@@ -101,18 +101,6 @@
     - vault_repo_url
     - vault_deploy_key
   when: "'notekeeper' in vpsqa_enabled_apps"
-
-- name: Aw_devops vault variables are filled in
-  ansible.builtin.assert:
-    that:
-      - lookup('vars', item, default='__MISSING__') != '__MISSING__'
-      - lookup('vars', item, default='') | string | length > 0
-      - "'CHANGE_ME' not in (lookup('vars', item, default='') | string)"
-    fail_msg: "{{ item }} не заполнен в ansible-vault (make vault-edit)"
-    quiet: true
-  loop:
-    - aw_devops_bot_token
-  when: "'aw_devops' in vpsqa_enabled_apps"
 
 - name: Tg-ws-proxy vault variables are filled in
   ansible.builtin.assert:
@@ -233,7 +221,7 @@
     mode: "0600"
   no_log: true
 
-- name: Environment for compose, notekeeper and aw_devops_bot
+- name: Environment for compose and enabled apps
   ansible.builtin.template:
     src: env.j2
     dest: /opt/vpsqa/.env

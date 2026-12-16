@@ -90,14 +90,17 @@ EDITOR=nano make vault-edit    # ключи активных приложени�
 - Секрет huefy: токен отдельного Telegram-бота от @BotFather. Не используй токен
   vlooper и останови локальный экземпляр huefy с тем же токеном перед деплоем — иначе
   Telegram long polling вернёт 409.
+- Секреты `aw_devops_bot`: `aw_devops_bot_token` (отдельный бот) и
+  `aw_devops_bot_password` (не короче 16 символов). Бот ставится всегда, поэтому ключи
+  обязательны уже сейчас; пароль не должен повторять пароль vault.
 
 Отдельный deploy-ключ для клонирования `vpsqa` не нужен: репозиторий публичный, роль
 `compose` клонирует его по HTTPS. Deploy keys в организации `ai-warevo` отключены.
 
-Остальные секреты шаблона (smlq, notekeeper, `aw_devops_bot`, `tg-ws-proxy`,
-`vault_deploy_key`, `smlq_db_dsn`) можно оставить `CHANGE_ME`: пока приложение
-выключено, роль `files` их не требует и не материализует. Как создать deploy-ключ для
-vault-репозитория и куда положить публичную часть — [SECRETS.md](SECRETS.md).
+Остальные секреты шаблона (smlq, notekeeper, `tg-ws-proxy`, `vault_deploy_key`,
+`smlq_db_dsn`) можно оставить `CHANGE_ME`: пока приложение выключено, роль `files` их не
+требует и не материализует. Как создать deploy-ключ для vault-репозитория и куда положить
+публичную часть — [SECRETS.md](SECRETS.md).
 
 Проверка (локально; вывод не вставляй в чат и PR):
 
@@ -144,6 +147,19 @@ ansible-vault view ansible/group_vars/all/vault.yml   # спросит паро�
 Пока пакет не опубликован, `docker compose up` упадёт на `pull access denied` — это не
 ошибка vpsqa.
 
+### Соберите бинарь бота (на control-машине)
+
+`make deploy` не компилирует Rust и не ставит тулчейн на VPS. На control-машине нужен
+Rust 1.96+ (проверено на 1.100.1); перед первым деплоем и после изменений в `bot/`:
+
+```bash
+make bot-check                     # fmt + clippy + тесты
+make bot-build                     # bot/target/release/aw-devops-bot
+```
+
+Если бинаря нет, роль `aw_devops_bot` упадёт до изменений на сервере с подсказкой
+`make bot-build`.
+
 ### Деплой хоста и стека
 
 ```bash
@@ -153,12 +169,14 @@ make deploy HOST=vpsqa
 Команда спросит пароль vault. Что произойдёт: роль `base` (пакеты, fail2ban, swap),
 `docker` (Engine + daemon.json), `ufw` (22 + 9999), `files` (каталоги, секреты, `.env`,
 `configs/vlooper/env`, `configs/huefy/env`, `squid.conf`, модель huefy), `cron`
-(бэкап 04:00) и `compose` (git-клон/обновление `/opt/vpsqa` и `docker compose up -d`).
+(бэкап 04:00), `compose` (git-клон/обновление `/opt/vpsqa` и
+`docker compose up -d --remove-orphans`) и `aw_devops_bot` (бинарь, config, systemd unit).
 
-Ожидаемо: recap без `failed>0`; `postgres`, `docker-socket-proxy`, `vlooper`,
-`vlooper-egress`, `huefy-llama` и `huefy-bot` подняты; `vlooper` и `huefy-llama` healthy.
-На существующем хосте с каталогами от 1.1–1.3 роль `compose` сама добавляет
-git-метаданные и origin, поэтому руками `/opt/vpsqa` удалять не нужно.
+Ожидаемо: recap без `failed>0`; `postgres`, `vlooper`, `vlooper-egress`, `huefy-llama` и
+`huefy-bot` подняты; `vlooper` и `huefy-llama` healthy; `systemctl is-active aw_devops_bot`
+= `active`. На существующем хосте с каталогами от 1.1–1.3 роль `compose` сама добавляет
+git-метаданные и origin, поэтому руками `/opt/vpsqa` удалять не нужно. `--remove-orphans`
+удаляет старые контейнеры выключенных сервисов на первом прогоне.
 
 Если ssh просит пароль вместо ключа — `make deploy HOST=vpsqa ASK=-k`.
 Если упало на проверке vault, значит в локальном `vault.yml` не заполнен обязательный
@@ -184,24 +202,27 @@ ssh vpsqa 'set -e
 cd /opt/vpsqa
 docker compose ps
 git log --oneline -1
-systemctl is-active docker fail2ban cron
+systemctl is-active docker fail2ban cron aw_devops_bot
 ufw status | head -8
 stat -c "%a %U:%G %n" \
   /opt/vpsqa /opt/vpsqa/secrets /opt/vpsqa/configs/vlooper /opt/vpsqa/configs/huefy \
   /opt/vpsqa/models/huefy /opt/vpsqa/backups /opt/vpsqa/vault \
+  /etc/aw-devops-bot /etc/aw-devops-bot/config.json /usr/local/bin/aw-devops-bot \
   /opt/vpsqa/.env /opt/vpsqa/configs/vlooper/env /opt/vpsqa/configs/huefy/env \
   /opt/vpsqa/configs/vlooper/squid.conf /opt/vpsqa/models/huefy/huefy.q4_k_m.gguf
 cat /etc/cron.d/vpsqa-backup'
 ```
 
-Ожидаемо: `postgres` healthy, `docker-socket-proxy` Up, `vlooper` healthy,
-`vlooper-egress` Up, `huefy-llama` healthy, `huefy-bot` Up; `/opt/vpsqa` — git-клон;
-сервисы `docker`, `fail2ban`, `cron` активны; UFW разрешает только 22 и 9999; `vlooper`
-обслуживает `:8090/health` и `:8090/metrics` внутри `vlooper_net`. `configs/vlooper/env`
-и `configs/huefy/env` — `0600`; `.env`, `squid.conf`, модель huefy и deploy-ключ на месте
-с режимами из [SECRETS.md](SECRETS.md). Каталог `backups` и `.env` принадлежат uid
-`10001` (пользователи контейнеров по соглашению стека). `configs/smlq/config.json` и
-`secrets/vault_ed25519` сейчас отсутствуют — их приложения ещё не включены.
+Ожидаемо: `postgres` healthy, `vlooper` healthy, `vlooper-egress` Up, `huefy-llama`
+healthy, `huefy-bot` Up; `/opt/vpsqa` — git-клон; сервисы `docker`, `fail2ban`, `cron`,
+`aw_devops_bot` активны; UFW разрешает только 22 и 9999; `vlooper` обслуживает
+`:8090/health` и `:8090/metrics` внутри `vlooper_net`. `configs/vlooper/env` и
+`configs/huefy/env` — `0600`; `.env`, `squid.conf`, модель huefy на месте с режимами из
+[SECRETS.md](SECRETS.md). `/etc/aw-devops-bot` — `0700 root:root`,
+`/etc/aw-devops-bot/config.json` — `0600 root:root`, `/usr/local/bin/aw-devops-bot` —
+`0755 root:root`. Каталог `backups` и `.env` принадлежат uid `10001` (пользователи
+контейнеров по соглашению стека). `configs/smlq/config.json` и `secrets/vault_ed25519`
+сейчас отсутствуют — их приложения ещё не включены.
 
 Проверка vlooper и egress (read-only; ответы без секретов):
 
@@ -230,8 +251,26 @@ ssh vpsqa 'cd /opt/vpsqa && docker compose port huefy-llama 8080'
 в @BotFather должен быть выключен Group Privacy. Для huefy нет HTTP-health: признак
 готовности — контейнер Up и ответ в Telegram.
 
-Локальные проверки перед пушем (без VPS): `make check`, `ansible-lint ansible/`,
-`squid -k parse` на `ansible/roles/files/files/squid.conf`, `git diff --check`.
+Проверка `aw_devops_bot` (read-only; значения не печатать):
+
+```bash
+ssh vpsqa 'systemctl status aw_devops_bot --no-pager'
+ssh vpsqa 'journalctl -u aw_devops_bot -n 20 --no-pager'
+```
+
+Ожидаемо: сервис `active (running)`; в журнале только generic-строки запуска/остановки
+(`aw-devops-bot: started` / `stopped`). Токен, пароль, команды и вывод в журнале не
+должны появляться.
+
+Ручной smoke в Telegram (владелец, только личный чат): `/start`; неверный пароль; верный
+пароль (сообщение с паролем исчезает); `id`; `false`; длинный вывод (приходит
+`command-<message_id>.log`); `/lock`; после `/lock` команда снова просит пароль. С чужого
+аккаунта и из группы бот должен молчать. После `systemctl restart aw_devops_bot` бот
+снова заблокирован, старые Telegram-команды не выполняются.
+
+Локальные проверки перед пушем (без VPS): `make check`, `make bot-check`,
+`ansible-lint ansible/`, `squid -k parse` на `ansible/roles/files/files/squid.conf`,
+`git diff --check`.
 
 ## Шаг 8. Phase 0: контракт OpenCode на целевом хосте
 
@@ -247,17 +286,17 @@ ssh vpsqa 'curl -fsSL https://raw.githubusercontent.com/ai-vibeqodez/vlooper/spi
 
 ## Шаг 9. Дальше по PLAN.md
 
-- 1.1–1.3 закрыты (2026-12-14): `.env.example`, `compose.yml` (`postgres` +
-  `docker-socket-proxy`), Makefile-цели, `db/init/` (4 роли и 4 базы).
-- 1.4 реализован локально 2026-12-14 (роли `base`/`docker`/`ufw`/`files`/`cron`/`compose`,
-  `vault.example.yml`, `make deploy` с vault). Шаги 5–7 выше — его live-проверка;
-  до её выполнения шаг не отмечен `[x]`.
+- 1.1–1.3 закрыты (2026-12-14): `.env.example`, `compose.yml`, Makefile-цели,
+  `db/init/` (4 роли и 4 базы). Docker API-прокси удалён 2026-12-16.
+- 1.4 реализован локально (роли `base`/`docker`/`ufw`/`files`/`cron`/`compose`/
+  `aw_devops_bot`, `vault.example.yml`, `make deploy` с vault, prebuilt бинарь бота).
+  Шаги 5–7 выше — его live-проверка; до её выполнения шаг не отмечен `[x]`.
 - 1.5 в локальной версии поднимает `vlooper` + `vlooper-egress` и `huefy-bot` +
-  `huefy-llama` плюс инфраструктуру: `vpsqa_enabled_apps: [vlooper, huefy]`, остальные
-  боты временно выключены. Для запуска нужны опубликованные образы
-  `ghcr.io/ai-warevo/vlooper:2.0.10` и `ghcr.io/ai-warevo/huefy-bot:0.1.0`; модель huefy
-  скачивается ролью `files` при деплое.
-- Дальше — live 1.4/1.5, затем остальные боты, бэкапы и мониторинг по PLAN.md.
+  `huefy-llama` плюс инфраструктуру и ставит host-сервис `aw_devops_bot`:
+  `vpsqa_enabled_apps: [vlooper, huefy]`, остальные приложения временно выключены. Для
+  запуска нужны опубликованные образы `ghcr.io/ai-warevo/vlooper:2.0.10` и
+  `ghcr.io/ai-warevo/huefy-bot:0.1.0`; модель huefy скачивается ролью `files` при деплое.
+- Дальше — live 1.4/1.5, затем остальные приложения, бэкапы и мониторинг по PLAN.md.
 
 ## Если что-то упало
 

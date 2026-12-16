@@ -13,14 +13,14 @@
 | Схема ключей | `ansible/group_vars/all/vault.example.yml` с `CHANGE_ME`, коммитится |
 | Пароль vault | менеджер паролей владельца, вводится руками при `make vault-*` и `make deploy` |
 | Не-секретные константы | `ansible/group_vars/all/vars.yml` (версии, пути, логины, лимиты vlooper и huefy, список включённых приложений `vpsqa_enabled_apps`) |
-| Материализованные файлы на хосте | `/opt/vpsqa/.env`, `/opt/vpsqa/configs/**`, `/opt/vpsqa/secrets/**` |
+| Материализованные файлы на хосте | `/opt/vpsqa/.env`, `/opt/vpsqa/configs/**`, `/opt/vpsqa/secrets/**`, `/etc/aw-devops-bot/config.json` |
 
 `vault.example.yml` лежит рядом с `vault.yml` и подхватывается Ansible как переменные с
 плейсхолдерами. Реальный `vault.yml` перекрывает значения. Роль `files` проверяет
 общие ключи и ключи приложений из `vpsqa_enabled_apps`; ключ выключенного приложения
 может остаться `CHANGE_ME`. Сейчас в `vpsqa_enabled_apps` `vlooper` и `huefy`.
 
-## Что нужно сейчас (vlooper, huefy)
+## Что нужно сейчас (vlooper, huefy, aw_devops_bot)
 
 - `telegram_owner_ids`.
 - Пароли PostgreSQL: `postgres_password`, `smlq_db_password`,
@@ -33,10 +33,14 @@
   `providers.yaml` (`api_key_env`).
 - `huefy_bot_token` — токен отдельного Telegram-бота huefy от @BotFather. Это не токен
   vlooper: два процесса long polling с одним токеном конфликтуют (409).
+- `aw_devops_bot_token` — токен отдельного Telegram-бота для root-shell на VPS.
+- `aw_devops_bot_password` — пароль входа, не короче 16 символов. Хранится только в vault
+  и root-only `/etc/aw-devops-bot/config.json`; в `.env` не попадает.
 
-Остальные ключи шаблона (smlq, notekeeper, aw_devops_bot, tg-ws-proxy, `vault_deploy_key`,
+Остальные ключи шаблона (smlq, notekeeper, tg-ws-proxy, `vault_deploy_key`,
 `smlq_db_dsn`) можно оставить `CHANGE_ME` до включения соответствующего приложения.
-Они не попадут в `.env`/конфиги, пока приложение выключено.
+Они не попадут в `.env`/конфиги, пока приложение выключено. `aw_devops_bot` ставится
+всегда, поэтому его два ключа нужны уже сейчас.
 
 ## Создать / поправить
 
@@ -52,15 +56,13 @@ make vault-view    # посмотреть (спросит пароль vault)
 Внутри — плоский YAML по ключам `vault.example.yml`:
 
 - `telegram_owner_ids` — список Telegram user id владельца (первый id является
-  `ADMIN_TG_ID`, `TG_CHAT_ID` vlooper и `husband_user_id` smlq).
+  `admin_id` у `aw_devops_bot`, `TG_CHAT_ID` vlooper и `husband_user_id` smlq).
 - Пароли PostgreSQL и DSN: сейчас `vlooper_db_dsn`; `smlq_db_dsn` — когда включён smlq.
   Пароль внутри DSN должен совпадать с `vlooper_db_password` / `smlq_db_password`; роль
   `files` проверяет это литерально. Используйте URL-безопасные пароли (например,
   `openssl rand -hex 32`), иначе символы вроде `@`, `/`, `#` придётся percent-кодировать
   в DSN.
-- Секреты vlooper (Telegram, оба GitHub-токена, ключи провайдеров DeepSeek/TokenPlan/Z.AI) — нужны сейчас. Токен huefy (`huefy_bot_token`) — отдельный бот, тоже нужен сейчас. Секреты
-  smlq, notekeeper, `aw_devops_bot`, `tg-ws-proxy` — при включении соответствующих
-  приложений.
+- Секреты vlooper (Telegram, оба GitHub-токена, ключи провайдеров DeepSeek/TokenPlan/Z.AI) — нужны сейчас. Токен huefy (`huefy_bot_token`) — отдельный бот, тоже нужен сейчас. Токен и пароль `aw_devops_bot` нужны сейчас: бот ставится всегда. Секреты smlq, notekeeper, `tg-ws-proxy` — при включении соответствующих приложений.
 - Приватный deploy-ключ:
   - `vault_deploy_key` — deploy key приватного vault-репозитория notekeeper; плейбук
     кладёт его в `/opt/vpsqa/secrets/vault_ed25519`. Нужен при включении notekeeper.
@@ -86,11 +88,15 @@ make deploy HOST=vpsqa                    # полный прогон: хост 
 make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только секреты/конфиги (роль files, без git/compose)
 ```
 
-Роль `files` пишет только после проверок:
+`make secrets` применяет только `files`; `/etc/aw-devops-bot/config.json` обновляет роль
+`aw_devops_bot` в составе `make deploy` (вместе с бинарём и systemd unit).
+
+Роль `files` и роль `aw_devops_bot` пишут только после проверок:
 
 | Файл | Режим | Владелец | Кто читает |
 | --- | --- | --- | --- |
-| `/opt/vpsqa/.env` | 0600 | 10001:10001 | compose (root), `aw_devops_bot` (uid 10001) |
+| `/opt/vpsqa/.env` | 0600 | 10001:10001 | compose (root), будущий backup.sh |
+| `/etc/aw-devops-bot/config.json` | 0600 | root:root | только `aw_devops_bot` (host systemd, root) |
 | `/opt/vpsqa/configs/smlq/config.json` | 0600 | 10001:10001 | `smlq_sfw` (uid 10001), только при включённом smlq |
 | `/opt/vpsqa/configs/vlooper/env` | 0600 | root | compose `env_file` |
 | `/opt/vpsqa/configs/vlooper/providers.yaml` | 0644 | root | `vlooper` (read-only mount) |
@@ -98,7 +104,8 @@ make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только секреты/к
 | `/opt/vpsqa/secrets/vault_ed25519` | 0600 | 10001:10001 | `notekeeper-mcp`, только при включённом notekeeper |
 | `/opt/vpsqa/secrets/deepseek_api_key` | 0600 | root | OpenCode probe (RUNBOOK шаг 8) |
 
-`vault_deploy_key` и `deepseek_api_key` пишутся с `no_log`; значения не печатаются.
+`vault_deploy_key`, `deepseek_api_key` и конфиг `aw_devops_bot` пишутся с `no_log`; значения
+не печатаются. Токен и пароль бота также не передаются в `EnvironmentFile`.
 Каталоги: `/opt/vpsqa/secrets` — 0700 root, `/opt/vpsqa/backups` — 0700 uid 10001,
 `/opt/vpsqa/vault` — 0750 uid 10001 (uid образа notekeeper, SPEC §6).
 

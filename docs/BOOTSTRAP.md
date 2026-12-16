@@ -1,28 +1,31 @@
 # BOOTSTRAP.md — как хост приводится к нужному состоянию
 
 Пошаговая последовательность — [RUNBOOK.md](RUNBOOK.md). Ручной настройки сервера нет. Состояние хоста описано кодом: `ansible/site.yml` и роли
-`ansible/roles/{base,docker,ufw,files,cron,compose}`. Один прогон — и хост соответствует контракту;
+`ansible/roles/{base,docker,ufw,files,cron,compose,aw_devops_bot}`. Один прогон — и хост соответствует контракту;
 повторный прогон — `changed=0`. Любое изменение хоста начинается с правки роли, а не с
 команды по ssh.
 
 Всё, что требует локального vault (секреты, конфиги, compose), запускается только с
 `--ask-vault-pass`. Сначала заполняется `ansible/group_vars/all/vault.yml` (см.
-[SECRETS.md](SECRETS.md)), затем один раз `make deploy HOST=vpsqa`.
+[SECRETS.md](SECRETS.md)), затем собирается бинарь бота (`make bot-build`) и один раз
+выполняется `make deploy HOST=vpsqa`.
 
 ## Прогон
 
 ```bash
 make setup                              # один раз: ansible-core + community.general
 make vault-new                          # один раз: локальный зашифрованный vault.yml (вне git)
-make vault-edit                         # общие ключи и ключи активных приложений (vlooper, huefy)
-make deploy HOST=vpsqa                  # хост + код + секреты + compose (спросит пароль vault)
+make vault-edit                         # общие ключи, ключи активных приложений и aw_devops_bot
+make bot-build                          # собрать Rust-бинарь бота локально
+make deploy HOST=vpsqa                  # хост + код + секреты + compose + host-бот (спросит пароль vault)
 make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только перематериализовать секреты/конфиги
 ```
 
 `make deploy` (и его алиас `make provision`) — полный прогон, приводящий хост к
 состоянию из репозитория. `make secrets` применяет только роль `files`: удобно после
 правки vault, без переклонирования и без перезапуска compose; новые файлы вступят в силу
-после следующего `make deploy`/пересоздания сервисов.
+после следующего `make deploy`/пересоздания сервисов. `/etc/aw-devops-bot/config.json`
+эта цель не обновляет — это делает роль `aw_devops_bot` в `make deploy`.
 
 Повторный прогон проверяет идемпотентность:
 
@@ -39,7 +42,8 @@ make deploy HOST=vpsqa
 | `ufw` | вход только 22/tcp и `tg_proxy_port` (9999), остальное deny |
 | `files` | каталоги `/opt/vpsqa/{configs/smlq,configs/vlooper,secrets,vault,backups}` с правами SPEC §6; проверка vault и DSN для активных приложений (`vpsqa_enabled_apps`); материализация `.env`, `configs/vlooper/env`, `squid.conf`. Конфиги/ключи smlq и notekeeper — только при включении этих приложений |
 | `cron` | пакет `cron`, сервис, `/etc/cron.d/vpsqa-backup` на 04:00 (до фазы 4.1 с guard на отсутствующий скрипт) |
-| `compose` | клон/обновление публичного `ai-warevo/vpsqa` в `/opt/vpsqa` по HTTPS (git module), затем `docker compose up -d` (сейчас поднимает инфраструктуру, `vlooper` и `vlooper-egress`) |
+| `compose` | клон/обновление публичного `ai-warevo/vpsqa` в `/opt/vpsqa` по HTTPS (git module), затем `docker compose up -d --remove-orphans` |
+| `aw_devops_bot` | проверяет наличие prebuilt бинаря и заполненность секретов, копирует его в `/usr/local/bin/aw-devops-bot`, пишет `/etc/aw-devops-bot/config.json` (0600) и systemd unit, включает и перезапускает `aw_devops_bot`; rustc/cargo на VPS не ставит |
 
 ## Хост
 
@@ -49,4 +53,4 @@ make deploy HOST=vpsqa
 
 - `DOCKER-USER` для публикуемого порта 9999 — шаг 2.4, вместе с `tg-ws-proxy`.
 - `backup/backup.sh` и `/etc/cron.d` без guard-а — шаг 4.1.
-- Остальные сервисы, бот и мониторинг — Фазы 2–3.
+- Остальные сервисы и мониторинг — Фаза 2; live smoke `aw_devops_bot` — шаг 3.1.

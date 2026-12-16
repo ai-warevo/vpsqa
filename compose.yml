@@ -1,7 +1,7 @@
-# vpsqa stack. Infra: postgres + docker-socket-proxy; apps: vlooper + vlooper-egress,
-# huefy-bot + huefy-llama. smlq_sfw, notekeeper, aw_devops_bot and tg-ws-proxy are added
-# later. Networks and service contracts: SPEC §2, §4, §5. No published ports: the only
-# future published port is tg-ws-proxy 9999/tcp (SPEC §3).
+# vpsqa stack. Infra: postgres; apps: vlooper + vlooper-egress, huefy-bot + huefy-llama.
+# smlq_sfw, notekeeper and tg-ws-proxy are added later. aw_devops_bot is a host systemd
+# service, not a compose service. Networks and service contracts: SPEC §2, §4. No
+# published ports: the only future published port is tg-ws-proxy 9999/tcp (SPEC §3).
 name: vpsqa
 
 services:
@@ -30,56 +30,8 @@ services:
       start_period: 30s
     mem_limit: 768m
 
-  docker-socket-proxy:
-    # Upstream PR #186 build: the released lts image lets CONTAINERS=1 reach
-    # /containers/{id}/exec, while its own env flags cannot deny it. The PR adds
-    # the granular ALLOW_* gates required by SPEC §5. Pinned by digest; drop the
-    # -pr-186 tag once the hardening is merged into a release.
-    image: tecnativa/docker-socket-proxy:lts-pr-186@sha256:f2d15c33dd59bf3800f0ad169b83a91a8e61f9d6da8018408346ceb68d2efc1d
-    restart: unless-stopped
-    environment:
-      # SPEC §5 allowlist. PING, VERSION and EVENTS are enabled by the image by
-      # default; EVENTS is not on the allowlist, so it is turned off explicitly.
-      POST: 1
-      PING: 1
-      VERSION: 1
-      INFO: 1
-      CONTAINERS: 1
-      IMAGES: 1
-      NETWORKS: 1
-      VOLUMES: 1
-      # CONTAINERS alone does not allow start/stop in this image.
-      ALLOW_START: 1
-      ALLOW_STOP: 1
-      ALLOW_LOGS: 1
-      # Compose removes a container when it recreates a service (deploy/rollback).
-      DELETE: 1
-      # Sensitive container sub-endpoints stay off even though CONTAINERS is on.
-      ALLOW_EXEC: 0
-      ALLOW_KILL: 0
-      ALLOW_ATTACH: 0
-      ALLOW_ARCHIVE: 0
-      ALLOW_EXPORT: 0
-      EVENTS: 0
-      EXEC: 0
-      BUILD: 0
-      SWARM: 0
-      SECRETS: 0
-      CONFIGS: 0
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-    networks:
-      - vpsqa_net
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2375/_ping || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-    mem_limit: 64m
-
-  # The only application bot currently enabled. It reaches the DB and the egress proxy
-  # through vlooper_net; direct egress is impossible because the network is internal.
+  # The application bot. It reaches the DB and the egress proxy through vlooper_net;
+  # direct egress is impossible because the network is internal.
   vlooper:
     image: ghcr.io/ai-warevo/vlooper:${VLOOPER_VERSION:?VLOOPER_VERSION is required}
     restart: unless-stopped

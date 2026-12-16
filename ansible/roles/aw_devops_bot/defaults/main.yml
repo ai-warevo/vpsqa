@@ -1,0 +1,4 @@
+---
+# Бинарь собирается на control-машине через `make bot-build`; на VPS rustc/cargo
+# не ставятся. Путь можно переопределить переменной роли.
+aw_devops_bot_binary: "{{ playbook_dir }}/../bot/target/release/aw-devops-bot"

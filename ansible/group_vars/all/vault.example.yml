@@ -6,13 +6,14 @@
 # Плейбук files материализует из этих ключей /opt/vpsqa/.env,
 # /opt/vpsqa/configs/vlooper/env, /opt/vpsqa/configs/huefy/env,
 # /opt/vpsqa/secrets/deepseek_api_key и (когда приложение включено в
-# vpsqa_enabled_apps) конфиги/ключи smlq и notekeeper.
-# Заполнять нужно общие ключи и ключи активных приложений; остальные можно
-# оставить CHANGE_ME. Сейчас в vpsqa_enabled_apps vlooper и huefy.
+# vpsqa_enabled_apps) конфиги/ключи smlq и notekeeper. Роль aw_devops_bot
+# отдельно пишет /etc/aw-devops-bot/config.json.
+# Заполнять нужно общие ключи, ключи активных приложений и aw_devops_bot; остальные
+# можно оставить CHANGE_ME. Сейчас в vpsqa_enabled_apps vlooper и huefy.
 
 # Владелец в Telegram. Список: notekeeper получает его JSON-массивом, vlooper —
-# через запятую. Первый id используется как ADMIN_TG_ID, TG_CHAT_ID vlooper и
-# husband_user_id в smlq.
+# через запятую. Первый id используется как admin_id у aw_devops_bot,
+# TG_CHAT_ID vlooper и husband_user_id в smlq.
 telegram_owner_ids:
   - CHANGE_ME
 
@@ -50,8 +51,11 @@ ai_embed_model: "CHANGE_ME"
 vault_repo_url: "CHANGE_ME"
 vault_deploy_key: "CHANGE_ME"
 
-# aw_devops_bot. Нужно, только когда aw_devops есть в vpsqa_enabled_apps.
+# aw_devops_bot: host-сервис, ставится всегда. Токен от @BotFather и длинный
+# пароль (не короче 16 символов). Хранятся только в vault и в root-only
+# /etc/aw-devops-bot/config.json; в общий .env не попадают.
 aw_devops_bot_token: "CHANGE_ME"
+aw_devops_bot_password: "CHANGE_ME"
 
 # tg-ws-proxy. Нужно, только когда tg_ws_proxy есть в vpsqa_enabled_apps.
 tg_ws_proxy_secret: "CHANGE_ME"

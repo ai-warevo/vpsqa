@@ -1,0 +1,7 @@
+---
+- name: Restart aw_devops_bot
+  ansible.builtin.systemd:
+    name: aw_devops_bot
+    enabled: true
+    state: restarted
+    daemon_reload: true

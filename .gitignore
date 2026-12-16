@@ -15,3 +15,6 @@ __pycache__/
 
 # ansible runtime
 .ansible/
+
+# Rust build artifacts; Cargo.lock is tracked.
+bot/target/

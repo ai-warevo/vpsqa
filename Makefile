@@ -7,6 +7,7 @@ KEY ?=
 ASK ?=
 ARGS ?=
 COMPOSE ?= docker compose
+CARGO ?= cargo
 ENV_FILE ?= .env
 
 # HOME может быть не-writable (контейнер); ansible-core 2.19+ пишет в ANSIBLE_HOME
@@ -14,7 +15,7 @@ export ANSIBLE_HOME ?= $(CURDIR)/.ansible
 export ANSIBLE_LOCAL_TEMP ?= /tmp/ansible-tmp
 
 .PHONY: help setup deps inventory syntax provision secrets vault-new vault-edit vault-view \
-	deploy up down ps logs pull backup restore check
+	deploy up down ps logs pull backup restore check bot-build bot-check
 
 help:
 	@echo "make setup                     один раз: поставить ansible-core и коллекции"
@@ -25,6 +26,8 @@ help:
 	@echo "make up | down | ps | logs     локальный docker compose (ENV_FILE, ARGS для logs)"
 	@echo "make pull                      обновить образы compose"
 	@echo "make backup | restore          бэкап/восстановление (появятся в Фазе 4)"
+	@echo "make bot-build                 собрать aw-devops-bot локально (release, --locked)"
+	@echo "make bot-check                 fmt + clippy + tests aw-devops-bot"
 	@echo "make check                     compose config + контракт .env.example + syntax"
 	@echo "make syntax                    проверка синтаксиса плейбуков"
 	@echo "ASK=-k                         если ssh просит пароль вместо ключа"
@@ -75,6 +78,14 @@ check:
 	$(COMPOSE) --env-file .env.example config -q
 	./scripts/check-env-example.sh
 	$(MAKE) --no-print-directory syntax
+
+bot-build:
+	cd bot && $(CARGO) build --release --locked
+
+bot-check:
+	cd bot && $(CARGO) fmt --check
+	cd bot && $(CARGO) clippy --all-targets -- -D warnings
+	cd bot && $(CARGO) test
 
 secrets: inventory
 	cd ansible && $(ANSIBLE) secrets.yml $(ASK) $(ARGS)

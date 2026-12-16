@@ -7,15 +7,16 @@
 vpsqa_repo_url: "https://github.com/ai-warevo/vpsqa.git"
 vpsqa_repo_version: "main"
 
-# Пины образов (голые semver) для .env; бот при деплое/откате передаёт override версии через env процесса.
+# Пины образов (голые semver) для .env; владелец меняет их при релизе/откате.
 smlq_version: "1.6.0"
 notekeeper_version: "0.1.0"
-vlooper_version: "2.0.11"
+vlooper_version: "2.0.13"
 huefy_version: "0.1.0"
 
 # Какие приложения (боты) разворачиваются сейчас. Владелец проверяет их по одному,
 # поэтому секреты и конфиги выключенных приложений в vault не требуются.
-# Допустимые значения: vlooper, huefy, smlq, notekeeper, aw_devops, tg_ws_proxy.
+# Допустимые значения: vlooper, huefy, smlq, notekeeper, tg_ws_proxy.
+# aw_devops_bot — host-сервис и в этом списке не участвует.
 # vlooper и huefy обязательны: их сервисы всегда присутствуют в compose.yml.
 vpsqa_enabled_apps: ["vlooper", "huefy"]
 

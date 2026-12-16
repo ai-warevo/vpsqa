@@ -16,29 +16,31 @@
 ```bash
 make setup                                 # один раз: ansible-core + community.general
 make vault-new                             # один раз: локальный зашифрованный vault.yml (вне git) из шаблона
-make vault-edit                            # общие ключи и ключи активных приложений (vlooper, huefy)
-make deploy HOST=vpsqa                     # хост + код + секреты + compose; спросит пароль vault
+make vault-edit                            # общие ключи и ключи активных приложений (vlooper, huefy) + токен и пароль aw_devops_bot
+make bot-build                             # собрать Rust-бинарь бота локально (release, --locked)
+make deploy HOST=vpsqa                     # хост + код + секреты + compose + host-бот; спросит пароль vault
 make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только перематериализовать секреты/конфиги
 ```
 
 Сейчас `vpsqa_enabled_apps: [vlooper, huefy]`: поднимаются `vlooper` (плюс
-`vlooper-egress`) и `huefy` (`huefy-bot` + `huefy-llama`). Остальные боты временно
-выключены; их секреты можно не заполнять. Для деплоя нужны опубликованные образы
-`ghcr.io/ai-warevo/vlooper:2.0.10` из репозитория `vlooper` и
-`ghcr.io/ai-warevo/huefy-bot:0.1.0` из `huefy` (workflow `on_wfd__release`, пакеты
-public). Модель huefy скачивается на хост при деплое из закреплённой ревизии HF;
-в репозиторий и образ она не входит.
+`vlooper-egress`) и `huefy` (`huefy-bot` + `huefy-llama`). Остальные приложения временно
+выключены; их секреты можно не заполнять. `aw_devops_bot` — host-сервис и ставится
+всегда; его токен и пароль (`aw_devops_bot_token`, `aw_devops_bot_password`) обязательны в
+vault. Для деплоя нужны опубликованные образы `ghcr.io/ai-warevo/vlooper:2.0.10` из
+репозитория `vlooper` и `ghcr.io/ai-warevo/huefy-bot:0.1.0` из `huefy` (workflow
+`on_wfd__release`, пакеты public). Модель huefy скачивается на хост при деплое из
+закреплённой ревизии HF; в репозиторий и образ она не входит.
 
-`make deploy` сам материализует `.env`/`configs/`, клонирует репозиторий в `/opt/vpsqa` и
-поднимает compose. Повторный прогон идемпотентен (`changed=0`) — это и есть проверка, что
-хост не разъехался с кодом. `make provision` — алиас `make deploy`. Подробности —
-[docs/RUNBOOK.md](docs/RUNBOOK.md).
+`make deploy` сам материализует `.env`/`configs/`, клонирует репозиторий в `/opt/vpsqa`,
+поднимает compose и ставит host-бота. Повторный прогон идемпотентен (`changed=0`) — это и
+есть проверка, что хост не разъехался с кодом. `make provision` — алиас `make deploy`.
+Подробности — [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
 ## Compose
 
 ```bash
 make check                         # compose config, контракт .env.example, syntax плейбуков
-docker compose --env-file .env.example up -d postgres docker-socket-proxy  # только инфра локально
+docker compose --env-file .env.example up -d postgres   # только инфра локально
 make ps                            # состояния контейнеров
 make logs ARGS="postgres"          # логи
 make down
@@ -49,13 +51,26 @@ make down
 с `.env.example` тоже попытается поднять приложения с тегом `CHANGE_ME` — для проверки
 инфраструктуры используйте явный список сервисов выше.
 
-`docker-socket-proxy` закреплён на digest сборки upstream PR #186: релизный образ при
-`CONTAINERS=1` пропускает `exec`/`archive`, а его env-флаги это не закрывают. Флаги
-`ALLOW_*`, `DELETE` и `ALLOW_LOGS` описаны в `compose.yml`; после мержа PR вернуть
-релизный тег.
+## aw_devops_bot
+
+Host systemd-сервис с root-shell по Telegram, исходники в [`bot/`](bot/), контракт —
+[SPEC.md §9](SPEC.md). Docker socket ему не нужен; сервис ставится ролью
+`aw_devops_bot` из заранее собранного бинаря. На VPS rustc/cargo не устанавливаются.
+Для `make bot-build`/`make bot-check` нужен Rust 1.96+ (проверено на 1.100.1) только на
+машине сборки.
+
+```bash
+make bot-check                     # fmt + clippy + тесты
+make bot-build                     # release-бинарь для Ansible
+```
+
+Бот отвечает только владельцу в личном чате. `/login <пароль>` (или просто пароль)
+разблокирует его на 30 минут, `/lock` закрывает; пароль — не короче 16 символов. В
+разблокированном состоянии любой другой текст выполняется как bash от root в `/root`
+(лимит 10 минут, 20 МиБ). Короткий вывод приходит текстом, длинный — файлом `.log`.
 
 Статус: шаги 1.1–1.3 закрыты; 1.4 (роли `base`/`docker`/`ufw`/`files`/`cron`/`compose`,
 `vault.example.yml`, `make deploy`) и 1.5 (`vlooper` + `vlooper-egress`) реализованы
-локально; huefy добавлен в стек локально. Нужны: push, релиз образов и live-прогон
-шагов 5–7 [docs/RUNBOOK.md](docs/RUNBOOK.md). Дальше — остальные боты, бэкапы и
-мониторинг по PLAN.md.
+локально; huefy и host-бот `aw_devops_bot` добавлены в стек локально. Нужны: push,
+релиз образов и live-прогон шагов 5–7 [docs/RUNBOOK.md](docs/RUNBOOK.md). Дальше —
+остальные боты, бэкапы и мониторинг по PLAN.md.
