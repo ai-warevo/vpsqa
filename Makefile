@@ -9,13 +9,34 @@ ARGS ?=
 COMPOSE ?= docker compose
 CARGO ?= cargo
 ENV_FILE ?= .env
+MODEL_PROFILES := tokenplan deepseek zai
+MODEL_PROFILE := $(word 2,$(MAKECMDGOALS))
+PROVIDERS_FILE ?= configs/vlooper/providers.yaml
 
 # HOME может быть не-writable (контейнер); ansible-core 2.19+ пишет в ANSIBLE_HOME
 export ANSIBLE_HOME ?= $(CURDIR)/.ansible
 export ANSIBLE_LOCAL_TEMP ?= /tmp/ansible-tmp
 
+ifeq ($(filter set-models,$(MAKECMDGOALS)),set-models)
+ifeq ($(MODEL_PROFILE),)
+$(error set-models: укажи профиль: $(MODEL_PROFILES))
+else ifeq ($(MODEL_PROFILE),tokenplan)
+MODEL_DEFAULT := tokenplan/deepseek-v4-pro
+MODEL_ESCALATED := tokenplan/deepseek-v4-pro
+else ifeq ($(MODEL_PROFILE),deepseek)
+MODEL_DEFAULT := deepseek/deepseek-flash\#high
+MODEL_ESCALATED := deepseek/deepseek-v4-pro\#high
+else ifeq ($(MODEL_PROFILE),zai)
+MODEL_DEFAULT := zai/glm-5.4
+MODEL_ESCALATED := zai/glm-5.4
+else
+$(error set-models: неизвестный профиль '$(MODEL_PROFILE)'; доступно: $(MODEL_PROFILES))
+endif
+endif
+
 .PHONY: help setup deps inventory syntax provision secrets vault-new vault-edit vault-view \
-	deploy up down ps logs pull backup restore check bot-build bot-check
+	deploy up down ps logs pull backup restore check bot-build bot-check \
+	set-models $(MODEL_PROFILES)
 
 help:
 	@echo "make setup                     один раз: поставить ansible-core и коллекции"
@@ -25,6 +46,7 @@ help:
 	@echo "make vault-new | vault-edit | vault-view        локальный vault.yml (вне git): создать/править/посмотреть"
 	@echo "make up | down | ps | logs     локальный docker compose (ENV_FILE, ARGS для logs)"
 	@echo "make pull                      обновить образы compose"
+	@echo "make set-models <profile>      модели ($(MODEL_PROFILES)) + restart vlooper"
 	@echo "make backup | restore          бэкап/восстановление (появятся в Фазе 4)"
 	@echo "make bot-build                 собрать aw-devops-bot локально (release, --locked)"
 	@echo "make bot-check                 fmt + clippy + tests aw-devops-bot"
@@ -73,6 +95,18 @@ backup:
 restore:
 	@test -x backup/restore.sh || { echo "backup/restore.sh ещё не добавлен (PLAN 4.2)"; exit 1; }
 	./backup/restore.sh
+
+set-models:
+	@test -f $(PROVIDERS_FILE) || { echo "$(PROVIDERS_FILE) не найден — сначала make deploy"; exit 1; }
+	@sed -i \
+		-e 's|^default_model:.*|default_model: $(MODEL_DEFAULT)|' \
+		-e 's|^escalated_model:.*|escalated_model: $(MODEL_ESCALATED)|' \
+		$(PROVIDERS_FILE)
+	@grep -E '^(default_model|escalated_model):' $(PROVIDERS_FILE)
+	$(COMPOSE) restart vlooper
+
+$(MODEL_PROFILES):
+	@:
 
 check:
 	$(COMPOSE) --env-file .env.example config -q
