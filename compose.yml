@@ -43,6 +43,7 @@ services:
         required: false
     volumes:
       - vlooper_data:/data
+      - vlooper_conan:/opt/conan2
       - ./configs/vlooper/providers.yaml:/etc/vlooper/providers.yaml:ro
     networks:
       - vlooper_net
@@ -59,8 +60,8 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    mem_limit: 4g
-    pids_limit: 512
+    mem_limit: 12g
+    pids_limit: 2048
     healthcheck:
       # HTTP(S)_PROXY is set for the app; localhost must not be sent through the proxy.
       test: ["CMD", "curl", "-fsS", "--noproxy", "*", "http://127.0.0.1:8090/health"]
@@ -156,6 +157,7 @@ services:
 volumes:
   pg_data:
   vlooper_data:
+  vlooper_conan:
 
 networks:
   vpsqa_net:

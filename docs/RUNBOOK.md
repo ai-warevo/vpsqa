@@ -115,20 +115,22 @@ ansible-vault view ansible/group_vars/all/vault.yml   # спросит паро�
 
 ### Сначала опубликуй образы vlooper и huefy
 
-Сервис `vlooper` тянет `ghcr.io/ai-warevo/vlooper:${VLOOPER_VERSION}` (сейчас `2.0.10`),
+Сервис `vlooper` тянет `ghcr.io/ai-warevo/vlooper:${VLOOPER_VERSION}` (сейчас `2.0.13`),
 `huefy-bot` — `ghcr.io/ai-warevo/huefy-bot:${HUEFY_VERSION}` (сейчас `0.1.0`).
 Это отдельные репозитории, не `vpsqa`.
 
 Для `vlooper`:
 
 1. На `origin/main` репозитория `vlooper` должен быть `VERSION` и workflow
-   `on_wfd__release`.
+   `on_wfd__release`. Сборка идёт из `ghcr.io/ai-warevo/ci-cpp23:gcc-15-clang-22`;
+   сначала опубликуй этот образ workflow `on_wfd__docker_build_cpp23` в `template_cpp`,
+   если его ещё нет или он устарел.
 2. Запусти в GitHub Actions `on_wfd__release` из ветки `main`; workflow соберёт образ,
-   прогонит smoke и запушит `2.0.10` и `latest`.
+   прогонит smoke и запушит `2.0.13` и `latest`.
 3. Сделай пакет `ghcr.io/ai-warevo/vlooper` публичным в Package settings. Без этого
    VPS не сможет его скачать без логина.
 4. Проверь pull на control-машине (можно без `docker login ghcr.io`):
-   `docker run --rm --entrypoint sh ghcr.io/ai-warevo/vlooper:2.0.10 -c 'opencode --version && python -c "import vlooper"'`.
+   `docker run --rm --entrypoint sh ghcr.io/ai-warevo/vlooper:2.0.13 -c 'opencode --version && python -c "import vlooper"'`.
 
 Для `huefy`:
 
@@ -228,6 +230,7 @@ healthy, `huefy-bot` Up; `/opt/vpsqa` — git-клон; сервисы `docker`,
 
 ```bash
 ssh vpsqa 'cd /opt/vpsqa && docker compose exec -T vlooper curl -fsS --noproxy "*" http://127.0.0.1:8090/health'
+ssh vpsqa 'cd /opt/vpsqa && docker compose exec -T vlooper sh -c "conan --version && conan remote list"'
 ssh vpsqa 'cd /opt/vpsqa && docker compose exec -T vlooper curl -sS -o /dev/null -w "vlooper egress allowlist: %{http_code}\n" https://api.github.com/'
 ssh vpsqa 'cd /opt/vpsqa && docker compose exec -T vlooper sh -c "curl --noproxy \"*\" -sS -m 5 -o /dev/null https://api.github.com/ && echo direct: reachable || echo direct: blocked"'
 ```
@@ -235,6 +238,17 @@ ssh vpsqa 'cd /opt/vpsqa && docker compose exec -T vlooper sh -c "curl --noproxy
 Ожидаемо: `/health` — `{"status": "ok"}`, через egress GitHub доступен, прямой запрос
 заблокирован (внутренняя сеть без выхода). Если egress не работает, бот не сможет
 общаться с Telegram, хотя `/health` останется зелёным.
+
+Кэш Conan живёт в named volume `vpsqa_vlooper_conan` и наполняется при первой сборке
+зависимостей. Образ не засевает его пакетами: он задаёт только каталог и права. Volume
+переживает рестарты, задачи и обновления образа; удаление volume сбрасывает кэш, после
+чего следующий build соберёт зависимости заново (первый build будет дольше):
+
+```bash
+docker compose --env-file .env down
+docker volume rm vpsqa_vlooper_conan
+docker compose --env-file .env up -d
+```
 
 Проверка huefy (read-only; без секретов):
 
@@ -294,7 +308,7 @@ ssh vpsqa 'curl -fsSL https://raw.githubusercontent.com/ai-vibeqodez/vlooper/spi
 - 1.5 в локальной версии поднимает `vlooper` + `vlooper-egress` и `huefy-bot` +
   `huefy-llama` плюс инфраструктуру и ставит host-сервис `aw_devops_bot`:
   `vpsqa_enabled_apps: [vlooper, huefy]`, остальные приложения временно выключены. Для
-  запуска нужны опубликованные образы `ghcr.io/ai-warevo/vlooper:2.0.10` и
+  запуска нужны опубликованные образы `ghcr.io/ai-warevo/vlooper:2.0.13` и
   `ghcr.io/ai-warevo/huefy-bot:0.1.0`; модель huefy скачивается ролью `files` при деплое.
 - Дальше — live 1.4/1.5, затем остальные приложения, бэкапы и мониторинг по PLAN.md.
 
