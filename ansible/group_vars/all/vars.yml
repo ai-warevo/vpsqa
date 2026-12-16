@@ -40,7 +40,7 @@ vlooper_log_level: "INFO"
 vlooper_max_minutes: 90
 vlooper_max_steps: 120
 vlooper_max_minutes_without_progress: 20
-vlooper_max_steps_without_progress: 25
+vlooper_max_steps_without_progress: 60
 vlooper_max_repeated_tool_input: 3
 vlooper_max_same_failure: 2
 vlooper_max_fix_rounds: 3
