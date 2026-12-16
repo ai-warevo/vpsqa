@@ -41,10 +41,10 @@ vlooper_max_minutes: 240
 vlooper_max_steps: 300
 vlooper_max_minutes_without_progress: 60
 vlooper_max_steps_without_progress: 200
-vlooper_max_repeated_tool_input: 3
+vlooper_max_repeated_tool_input: 5
 vlooper_max_same_failure: 2
-vlooper_max_fix_rounds: 3
-vlooper_max_review_rounds: 3
+vlooper_max_fix_rounds: 5
+vlooper_max_review_rounds: 5
 vlooper_max_tokens: 12000000
 vlooper_check_timeout: 900
 vlooper_poll_interval: 60
