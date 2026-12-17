@@ -82,7 +82,8 @@ EDITOR=nano make vault-new     # только если vault.yml ещё нет; 
 EDITOR=nano make vault-edit    # ключи активных приложений и общие
 ```
 
-Сейчас в `vpsqa_enabled_apps` `vlooper` и `huefy`, поэтому обязательны:
+Сейчас в `vpsqa_enabled_apps` `vlooper`, `huefy`, `tg_ws_proxy` и `xray`, поэтому
+обязательны:
 
 - Telegram user id владельца (`telegram_owner_ids`), пять паролей PostgreSQL,
   `vlooper_db_dsn` и `huefy_bot_token`.
@@ -93,14 +94,18 @@ EDITOR=nano make vault-edit    # ключи активных приложени�
 - Секреты `aw_devops_bot`: `aw_devops_bot_token` (отдельный бот) и
   `aw_devops_bot_password` (не короче 16 символов). Бот ставится всегда, поэтому ключи
   обязательны уже сейчас; пароль не должен повторять пароль vault.
+- Прокси для телефона (`tg_ws_proxy`, `xray`): `vps_public_ip`, `tg_ws_proxy_secret`
+  (32 hex), `xray_vless_uuid`, `xray_reality_private_key`, `xray_reality_public_key`,
+  `xray_reality_short_id`, `xray_reality_sni` (домен без схемы/порта; критерии —
+  SPEC §11.1).
 
 Отдельный deploy-ключ для клонирования `vpsqa` не нужен: репозиторий публичный, роль
 `compose` клонирует его по HTTPS. Deploy keys в организации `ai-warevo` отключены.
 
-Остальные секреты шаблона (smlq, notekeeper, `tg_ws_proxy`, `xray`, `vault_deploy_key`,
-`smlq_db_dsn`) можно оставить `CHANGE_ME`: пока приложение выключено, роль `files` их не
-требует и не материализует. Как создать deploy-ключ для vault-репозитория и куда положить
-публичную часть — [SECRETS.md](SECRETS.md). Порядок включения обоих прокси — шаг 10.
+Остальные секреты шаблона (smlq, notekeeper, `vault_deploy_key`, `smlq_db_dsn`) можно
+оставить `CHANGE_ME`: пока приложение выключено, роль `files` их не требует и не
+материализует. Как создать deploy-ключ для vault-репозитория и куда положить публичную
+часть — [SECRETS.md](SECRETS.md). Проверка обоих прокси — шаг 10.
 
 Проверка (локально; вывод не вставляй в чат и PR):
 
@@ -315,17 +320,19 @@ ssh vpsqa 'curl -fsSL https://raw.githubusercontent.com/ai-vibeqodez/vlooper/spi
 - 1.4 реализован локально (роли `base`/`docker`/`ufw`/`files`/`cron`/`compose`/
   `aw_devops_bot`, `vault.example.yml`, `make deploy` с vault, prebuilt бинарь бота).
   Шаги 5–7 выше — его live-проверка; до её выполнения шаг не отмечен `[x]`.
-- 1.5 в локальной версии поднимает `vlooper` + `vlooper-egress` и `huefy-bot` +
-  `huefy-llama` плюс инфраструктуру и ставит host-сервис `aw_devops_bot`:
-  `vpsqa_enabled_apps: [vlooper, huefy]`, остальные приложения временно выключены. Для
-  запуска нужны опубликованные образы `ghcr.io/ai-warevo/vlooper:2.0.13` и
-  `ghcr.io/ai-warevo/huefy-bot:0.1.0`; модель huefy скачивается ролью `files` при деплое.
-- Дальше — live 1.4/1.5, затем остальные приложения, бэкапы и мониторинг по PLAN.md.
+- 1.5 в локальной версии поднимает `vlooper` + `vlooper-egress`, `huefy-bot` +
+  `huefy-llama` и оба прокси (`tg_ws_proxy`, `xray`), плюс инфраструктуру, и ставит
+  host-сервис `aw_devops_bot`: `vpsqa_enabled_apps: [vlooper, huefy, tg_ws_proxy, xray]`;
+  `smlq` и `notekeeper` пока выключены. Для запуска нужны опубликованные образы
+  `ghcr.io/ai-warevo/vlooper:2.0.13` и `ghcr.io/ai-warevo/huefy-bot:0.1.0`; модель huefy
+  скачивается ролью `files` при деплое.
+- Дальше — live 1.4/1.5, live-проверка прокси (шаг 10), затем остальные приложения,
+  бэкапы и мониторинг по PLAN.md.
 
-## Шаг 10. Прокси для телефона (после PLAN 2.4/2.7)
+## Шаг 10. Прокси для телефона (PLAN 2.4/2.7)
 
-Прокси выключены, пока `vpsqa_enabled_apps` не содержит `tg_ws_proxy`/`xray`. Владелец
-на control-машине:
+Прокси добавлены в `compose.yml` и включены в `vpsqa_enabled_apps`; `make deploy` поднимает
+их. Владелец на control-машине:
 
 ```bash
 openssl rand -hex 16        # tg_ws_proxy_secret
@@ -338,10 +345,10 @@ openssl rand -hex 8         # xray_reality_short_id
 `xray_vless_uuid`, `xray_reality_private_key`, `xray_reality_public_key` (публичный ключ
 из вывода `x25519`), `xray_reality_short_id`, `xray_reality_sni`. SNI — домен без схемы/порта,
 выбранный по критериям SPEC §11.1 (TLS 1.3 + H2 + X25519MLKEM768, без редиректа,
-желательно не общий CDN). Перед включением проверить, что провайдер пропускает
+желательно не общий CDN). Перед деплоем проверить, что провайдер пропускает
 443/tcp и порт свободен, а SNI проходит критерии.
 
-После включения сервисов (`PLAN 2.4/2.7`) и деплоя:
+После `make deploy`:
 
 ```bash
 make xray-link                                  # пароль vault; ссылка — секрет

@@ -25,19 +25,20 @@ make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только перемате�
 make xray-link                             # vless:// для OneXray из локального vault (спросит пароль vault)
 ```
 
-Сейчас `vpsqa_enabled_apps: [vlooper, huefy]`: поднимаются `vlooper` (плюс
-`vlooper-egress`) и `huefy` (`huefy-bot` + `huefy-llama`). Остальные приложения временно
-выключены; их секреты можно не заполнять. `aw_devops_bot` — host-сервис и ставится
-всегда; его токен и пароль (`aw_devops_bot_token`, `aw_devops_bot_password`) обязательны в
-vault. Для деплоя нужны опубликованные образы `ghcr.io/ai-warevo/vlooper:2.0.10` из
-репозитория `vlooper` и `ghcr.io/ai-warevo/huefy-bot:0.1.0` из `huefy` (workflow
-`on_wfd__release`, пакеты public). Модель huefy скачивается на хост при деплое из
-закреплённой ревизии HF; в репозиторий и образ она не входит.
+Сейчас `vpsqa_enabled_apps: [vlooper, huefy, tg_ws_proxy, xray]`: поднимаются `vlooper`
+(плюс `vlooper-egress`), `huefy` (`huefy-bot` + `huefy-llama`) и два прокси для телефона:
+`tg_ws_proxy` (Telegram) и `xray` (OneXray). `smlq_sfw` и `notekeeper` пока выключены; их
+секреты можно не заполнять. `aw_devops_bot` — host-сервис и ставится всегда; его токен и
+пароль (`aw_devops_bot_token`, `aw_devops_bot_password`) обязательны в vault. Для деплоя
+нужны опубликованные образы `ghcr.io/ai-warevo/vlooper:2.0.10` из репозитория `vlooper`
+и `ghcr.io/ai-warevo/huefy-bot:0.1.0` из `huefy` (workflow `on_wfd__release`, пакеты
+public). Модель huefy скачивается на хост при деплое из закреплённой ревизии HF; в
+репозиторий и образ она не входит.
 
-`tg_ws_proxy` и `xray` (OneXray) подготовлены в роли/документации, но пока не добавлены в
-compose и выключены в `vpsqa_enabled_apps`: включение — шаги 2.4 и 2.7 [PLAN.md](PLAN.md),
-порядок — [docs/RUNBOOK.md](docs/RUNBOOK.md). Клиентскую ссылку OneXray владелец получает
-локально: `make xray-link` (читает vault, на хост не пишет).
+Прокси включены (PLAN 2.4/2.7): `tg_ws_proxy` — только Telegram, `xray` — общесистемный
+для OneXray. Их live-проверка — [docs/RUNBOOK.md](docs/RUNBOOK.md), шаг 10. Клиентскую
+ссылку OneXray владелец получает локально: `make xray-link` (читает vault, на хост не
+пишет).
 
 `make deploy` сам материализует `.env`/`configs/`, клонирует репозиторий в `/opt/vpsqa`,
 поднимает compose и ставит host-бота. Повторный прогон идемпотентен (`changed=0`) — это и
@@ -80,5 +81,5 @@ make bot-build                     # release-бинарь для Ansible
 Статус: шаги 1.1–1.3 закрыты; 1.4 (роли `base`/`docker`/`ufw`/`files`/`cron`/`compose`,
 `vault.example.yml`, `make deploy`) и 1.5 (`vlooper` + `vlooper-egress`) реализованы
 локально; huefy и host-бот `aw_devops_bot` добавлены в стек локально. Нужны: push,
-релиз образов и live-прогон шагов 5–7 [docs/RUNBOOK.md](docs/RUNBOOK.md). Дальше —
-прокси для телефона (PLAN 2.4/2.7), остальные боты, бэкапы и мониторинг.
+релиз образов, live-прогон шагов 5–7 [docs/RUNBOOK.md](docs/RUNBOOK.md) и live-проверка
+прокси (PLAN 2.4/2.7). Дальше — остальные боты, бэкапы и мониторинг.

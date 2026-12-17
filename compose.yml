@@ -1,7 +1,8 @@
-# vpsqa stack. Infra: postgres; apps: vlooper + vlooper-egress, huefy-bot + huefy-llama.
-# smlq_sfw, notekeeper and tg_ws_proxy are added later. aw_devops_bot is a host systemd
-# service, not a compose service. Networks and service contracts: SPEC §2, §4. No
-# published ports: the only future published port is tg_ws_proxy 9999/tcp (SPEC §3).
+# vpsqa stack. Infra: postgres; apps: vlooper + vlooper-egress, huefy-bot + huefy-llama;
+# phone proxies: tg_ws_proxy (Telegram) and xray (OneXray). smlq_sfw and notekeeper are
+# added later. aw_devops_bot is a host systemd service, not a compose service. Networks
+# and service contracts: SPEC §2, §4. Only published ports are tg_ws_proxy 9999/tcp and
+# xray 443/tcp (SPEC §3).
 name: vpsqa
 
 services:
@@ -155,6 +156,47 @@ services:
     mem_limit: 256m
     pids_limit: 128
 
+  # Telegram-only MTProto proxy. Built from the pinned upstream commit; the secret is
+  # materialized into .env from vault so restarting the container keeps the same link.
+  tg_ws_proxy:
+    build: https://github.com/Flowseal/tg-ws-proxy.git#22e3bb111c68856f873bd1514be59afadc07e605
+    restart: unless-stopped
+    ports:
+      - "${TG_PROXY_PORT:-9999}:1443"
+    environment:
+      TG_WS_PROXY_SECRET: ${TG_WS_PROXY_SECRET:?TG_WS_PROXY_SECRET is required}
+    networks:
+      - tgws_net
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+
+  # System-wide phone proxy (VLESS + REALITY + Vision) for OneXray. No healthcheck:
+  # readiness is Up/port/phone; config.json is materialized by Ansible.
+  xray:
+    image: ghcr.io/xtls/xray-core@sha256:9812e382e229e9ed63fd179bf1a4e3fe244c12ff3ae4fd8128745d79c87575ab
+    restart: unless-stopped
+    ports:
+      - "${XRAY_PORT:-443}:443/tcp"
+    volumes:
+      - ./configs/xray/config.json:/usr/local/etc/xray/config.json:ro
+    networks:
+      - xray_net
+    user: "65532:65532"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+
 volumes:
   pg_data:
   vlooper_data:
@@ -169,3 +211,4 @@ networks:
   huefy_net:
     internal: true
   tgws_net:
+  xray_net:

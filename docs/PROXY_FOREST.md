@@ -7,8 +7,8 @@ Telegram-only MTProto — [PROXY_TGWS.md](PROXY_TGWS.md); выход с рабо
 
 ## Сервер
 
-Сервис ещё не добавлен в `compose.yml`, а `xray` выключен в `vpsqa_enabled_apps`: роли,
-документация и `make xray-link` подготовлены; фактическое включение — PLAN 2.7.
+Сервис `xray` добавлен в `compose.yml` и включён в `vpsqa_enabled_apps` (2026-12-17);
+осталась live-проверка после `make deploy`.
 
 - Сервис `xray`: Xray-core **v26.11.9**, официальный образ
   `ghcr.io/xtls/xray-core@sha256:9812e382e229e9ed63fd179bf1a4e3fe244c12ff3ae4fd8128745d79c87575ab`.

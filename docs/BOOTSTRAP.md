@@ -51,10 +51,9 @@ make deploy HOST=vpsqa
 
 ## Ещё не сделано (следующие шаги PLAN.md)
 
-- Включение `tg_ws_proxy` (шаг 2.4) и Xray/OneXray (шаг 2.7): сервисы в compose.yml,
-  `tg_ws_proxy`/`xray` в `vpsqa_enabled_apps`, секреты прокси, `vps_public_ip` и
-  `xray_reality_sni` в vault — [PROXY_TGWS.md](PROXY_TGWS.md),
-  [PROXY_FOREST.md](PROXY_FOREST.md). Клиентскую ссылку OneXray владелец получает
-  локально командой `make xray-link`.
+- Live-проверка `tg_ws_proxy` (шаг 2.4) и Xray/OneXray (шаг 2.7): сервисы добавлены в
+  `compose.yml` и включены в `vpsqa_enabled_apps`; после `make deploy` проверить порты,
+  логи, `make xray-link` и подключение телефона — [PROXY_TGWS.md](PROXY_TGWS.md),
+  [PROXY_FOREST.md](PROXY_FOREST.md), [RUNBOOK.md](RUNBOOK.md) шаг 10.
 - `backup/backup.sh` и `/etc/cron.d` без guard-а — шаг 4.1.
 - Остальные сервисы и мониторинг — Фаза 2; live smoke `aw_devops_bot` — шаг 3.1.

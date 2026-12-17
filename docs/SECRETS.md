@@ -18,9 +18,10 @@
 `vault.example.yml` лежит рядом с `vault.yml` и подхватывается Ansible как переменные с
 плейсхолдерами. Реальный `vault.yml` перекрывает значения. Роль `files` проверяет
 общие ключи и ключи приложений из `vpsqa_enabled_apps`; ключ выключенного приложения
-может остаться `CHANGE_ME`. Сейчас в `vpsqa_enabled_apps` `vlooper` и `huefy`.
+может остаться `CHANGE_ME`. Сейчас в `vpsqa_enabled_apps` `vlooper`, `huefy`,
+`tg_ws_proxy` и `xray`.
 
-## Что нужно сейчас (vlooper, huefy, aw_devops_bot)
+## Что нужно сейчас (vlooper, huefy, aw_devops_bot, прокси)
 
 - `telegram_owner_ids`.
 - Пароли PostgreSQL: `postgres_password`, `smlq_db_password`,
@@ -36,18 +37,17 @@
 - `aw_devops_bot_token` — токен отдельного Telegram-бота для root-shell на VPS.
 - `aw_devops_bot_password` — пароль входа, не короче 16 символов. Хранится только в vault
   и root-only `/etc/aw-devops-bot/config.json`; в `.env` не попадает.
+- Прокси для телефона (`tg_ws_proxy`, `xray`): `vps_public_ip`, `tg_ws_proxy_secret`
+  (32 hex), `xray_vless_uuid`, `xray_reality_private_key`, `xray_reality_public_key`,
+  `xray_reality_short_id`, `xray_reality_sni` (домен без схемы/порта; критерии —
+  SPEC §11.1). SNI в репозиторий не переносится. Клиентскую `vless://`-ссылку владелец
+  получает локально: `make xray-link` (спрашивает пароль vault, читает только localhost,
+  на хост не пишет).
 
-Остальные ключи шаблона (smlq, notekeeper, tg_ws_proxy, xray, `vault_deploy_key`,
-`smlq_db_dsn`) можно оставить `CHANGE_ME` до включения соответствующего приложения.
-Они не попадут в `.env`/конфиги, пока приложение выключено. `aw_devops_bot` ставится
-всегда, поэтому его два ключа нужны уже сейчас.
-
-Для телефона, при включении `tg_ws_proxy`/`xray`, нужны `vps_public_ip` и
-`tg_ws_proxy_secret` (32 hex), а для Xray — `xray_vless_uuid`,
-`xray_reality_private_key`, `xray_reality_public_key`, `xray_reality_short_id` и
-`xray_reality_sni` (домен без схемы/порта; критерии — SPEC §11.1). SNI в репозиторий не
-переносится. Клиентскую `vless://`-ссылку владелец получает локально: `make xray-link`
-(спрашивает пароль vault, читает только localhost, на хост не пишет).
+Остальные ключи шаблона (smlq, notekeeper, `vault_deploy_key`, `smlq_db_dsn`) можно
+оставить `CHANGE_ME` до включения соответствующего приложения. Они не попадут в
+`.env`/конфиги, пока приложение выключено. `aw_devops_bot` ставится всегда, поэтому его
+два ключа нужны уже сейчас.
 
 ## Создать / поправить
 
@@ -69,7 +69,7 @@ make vault-view    # посмотреть (спросит пароль vault)
   `files` проверяет это литерально. Используйте URL-безопасные пароли (например,
   `openssl rand -hex 32`), иначе символы вроде `@`, `/`, `#` придётся percent-кодировать
   в DSN.
-- Секреты vlooper (Telegram, оба GitHub-токена, ключи провайдеров DeepSeek/TokenPlan/Z.AI) — нужны сейчас. Токен huefy (`huefy_bot_token`) — отдельный бот, тоже нужен сейчас. Токен и пароль `aw_devops_bot` нужны сейчас: бот ставится всегда. Секреты smlq, notekeeper, `tg_ws_proxy`, `xray` — при включении соответствующих приложений.
+- Секреты vlooper (Telegram, оба GitHub-токена, ключи провайдеров DeepSeek/TokenPlan/Z.AI) — нужны сейчас. Токен huefy (`huefy_bot_token`) — отдельный бот, тоже нужен сейчас. Токен и пароль `aw_devops_bot` нужны сейчас: бот ставится всегда. Секреты smlq, notekeeper — при включении соответствующих приложений; `tg_ws_proxy` и `xray` уже включены.
 - Приватный deploy-ключ:
   - `vault_deploy_key` — deploy key приватного vault-репозитория notekeeper; плейбук
     кладёт его в `/opt/vpsqa/secrets/vault_ed25519`. Нужен при включении notekeeper.
