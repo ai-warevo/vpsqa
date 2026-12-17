@@ -25,7 +25,7 @@
 - Агент vlooper выходит в интернет **только** через `vlooper-egress` (HTTP-прокси с allowlist доменов); `postgres` (только для `vlooper_db`) и `prometheus` подключены к `vlooper_net` вторыми сетями — БД и scrape.
 - Наружу: **22/tcp (SSH)** и **9999/tcp (tg-ws-proxy)** — единственный published-порт compose.
 - Боты ходят в Telegram **напрямую** («пока» — путь расширения в §11). `aw_devops_bot` — host systemd-сервис вне Docker: Docker API и `docker.sock` ему не нужны, публичных портов он не открывает.
-- Внешние зависимости: Telegram API (исходящий), внешний LLM API (chat — vlooper/smlq/notekeeper, embeddings — smlq/notekeeper), Hugging Face (модель huefy при деплое, закреплена по ревизии и SHA-256), GitHub API и GHCR (ветки/PR vlooper, образы), ConanCenter `center2.conan.io` (публичный Conan-реестр для C++ задач), приватный vault-репо (SSH deploy key RW).
+- Внешние зависимости: Telegram API (исходящий), внешний LLM API (chat — vlooper/smlq/notekeeper, embeddings — smlq/notekeeper), Hugging Face (модель huefy при деплое, закреплена по ревизии и SHA-256), GitHub API и GHCR (ветки/PR vlooper, образы), ConanCenter `center2.conan.io` (публичный Conan-реестр для C++ задач), конкретные хосты загрузки исходников Conan-зависимостей, приватный vault-репо (SSH deploy key RW).
 
 ```
 Docker compose `name: vpsqa`:
@@ -55,7 +55,7 @@ docker.sock и Docker API ему не нужны.
 `vlooper_net` (БД и scrape); сам `vlooper` в `vpsqa_net` не входит и наружу
 выходит только через `vlooper-egress` — в allowlist также `api.telegram.org`, хосты
 провайдеров моделей из `providers.yaml` (`api.deepseek.com`, `api.z.ai`, `tokenplan.su`)
-и публичный ConanCenter `center2.conan.io`.
+публичный ConanCenter `center2.conan.io` и конкретные хосты загрузки исходников Conan-зависимостей (список — `allowed_domains` в `squid.conf`).
 
 `huefy-bot` входит в `vpsqa_net` для Telegram и в `huefy_net` для модели; `huefy-llama`
 доступен только из `huefy_net`, порт наружу не публикуется, модель читается с хоста
@@ -308,6 +308,6 @@ docker compose up -d smlq_sfw
    скопированных файлов (pg_restore --clean + распаковка) — validates оба механизма.
 9. Телефон подключается по `tg://proxy`-ссылке; после рестарта контейнера ссылка не меняется (секрет пинован).
 10. `ansible-playbook` повторный запуск идемпотентен (no-op не ломает стек).
-11. Изоляция vlooper: из контейнера `vlooper` прямой запрос наружу не проходит; через `vlooper-egress` проходит только allowlist (`api.telegram.org`, GitHub, `api.deepseek.com`, `tokenplan.su`, `api.z.ai`, `center2.conan.io`, реестры); `vlooper` не достигает `notekeeper-*` и `smlq_sfw`.
+11. Изоляция vlooper: из контейнера `vlooper` прямой запрос наружу не проходит; через `vlooper-egress` проходит только allowlist (`api.telegram.org`, GitHub, `api.deepseek.com`, `tokenplan.su`, `api.z.ai`, `center2.conan.io`, источники Conan-зависимостей и реестры); `vlooper` не достигает `notekeeper-*` и `smlq_sfw`.
 12. Чистая машина: новый `inventory` + `ansible-playbook` с паролем vault поднимает стек с нуля; без пароля `ansible/group_vars/all/vault.yml` не читается; `git grep` не находит значений из списка ключей.
 13. Алерты (будущая 4.3): остановленный контейнер из белого списка и имитация заполнения диска дают сообщение в Telegram владельцу; повторная проверка не спамит; восстановление приходит отдельным сообщением.
