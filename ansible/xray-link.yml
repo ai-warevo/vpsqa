@@ -1,0 +1,48 @@
+---
+# Печатает готовую vless://-ссылку для OneXray из локального vault.
+# Только localhost: не ходит на сервер, ничего не пишет. Запускает владелец:
+# make xray-link (спросит пароль vault).
+- name: Print OneXray link
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Load non-secret vars
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/group_vars/all/vars.yml"
+
+    - name: Load vault
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/group_vars/all/vault.yml"
+      no_log: true
+
+    - name: Required Xray values are filled in
+      ansible.builtin.assert:
+        that:
+          - lookup('vars', item, default='__MISSING__') != '__MISSING__'
+          - lookup('vars', item, default='') | string | length > 0
+          - "'CHANGE_ME' not in (lookup('vars', item, default='') | string)"
+        fail_msg: "{{ item }} не заполнен в ansible-vault (make vault-edit)"
+        quiet: true
+      loop:
+        - vps_public_ip
+        - xray_port
+        - xray_vless_uuid
+        - xray_reality_public_key
+        - xray_reality_short_id
+        - xray_reality_sni
+
+    - name: Xray values have the expected format
+      ansible.builtin.assert:
+        that:
+          - vps_public_ip is match('^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$')
+          - xray_vless_uuid is match('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
+          - xray_reality_short_id is match('^([0-9a-fA-F]{2}){1,8}$')
+          - xray_reality_sni is match('^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$')
+          - "'.' in xray_reality_sni"
+        fail_msg: "vps_public_ip (IPv4), xray_vless_uuid (UUID), xray_reality_short_id (чётный hex до 16) или xray_reality_sni (домен без схемы/порта) неверного формата"
+        quiet: true
+
+    - name: Show OneXray link
+      ansible.builtin.debug:
+        msg: "{{ lookup('template', playbook_dir + '/xray-client-link.txt.j2') | trim }}"

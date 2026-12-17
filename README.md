@@ -8,7 +8,9 @@
 - Как приводится хост — [docs/BOOTSTRAP.md](docs/BOOTSTRAP.md).
 - SSH-доступ к серверу — [docs/SSH.md](docs/SSH.md).
 - Провайдер, железо и альтернативы — [docs/HOSTING.md](docs/HOSTING.md).
-- Выход в сеть через сервер (SOCKS5 + Chrome) — [docs/PROXY.md](docs/PROXY.md).
+- Выход в сеть через сервер (SOCKS5 + Chrome) — [docs/PROXY_NOSOK.md](docs/PROXY_NOSOK.md).
+- Общесистемный прокси для телефона (OneXray, VLESS/REALITY) — [docs/PROXY_FOREST.md](docs/PROXY_FOREST.md).
+- MTProto-прокси для Telegram на телефоне (tg-ws-proxy) — [docs/PROXY_TGWS.md](docs/PROXY_TGWS.md).
 - Секреты (ansible-vault) — [docs/SECRETS.md](docs/SECRETS.md).
 
 ## Хост
@@ -20,6 +22,7 @@ make vault-edit                            # общие ключи и ключи
 make bot-build                             # собрать Rust-бинарь бота локально (release, --locked)
 make deploy HOST=vpsqa                     # хост + код + секреты + compose + host-бот; спросит пароль vault
 make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только перематериализовать секреты/конфиги
+make xray-link                             # vless:// для OneXray из локального vault (спросит пароль vault)
 ```
 
 Сейчас `vpsqa_enabled_apps: [vlooper, huefy]`: поднимаются `vlooper` (плюс
@@ -30,6 +33,11 @@ vault. Для деплоя нужны опубликованные образы 
 репозитория `vlooper` и `ghcr.io/ai-warevo/huefy-bot:0.1.0` из `huefy` (workflow
 `on_wfd__release`, пакеты public). Модель huefy скачивается на хост при деплое из
 закреплённой ревизии HF; в репозиторий и образ она не входит.
+
+`tg-ws-proxy` и `xray` (OneXray) подготовлены в роли/документации, но пока не добавлены в
+compose и выключены в `vpsqa_enabled_apps`: включение — шаги 2.4 и 2.7 [PLAN.md](PLAN.md),
+порядок — [docs/RUNBOOK.md](docs/RUNBOOK.md). Клиентскую ссылку OneXray владелец получает
+локально: `make xray-link` (читает vault, на хост не пишет).
 
 `make deploy` сам материализует `.env`/`configs/`, клонирует репозиторий в `/opt/vpsqa`,
 поднимает compose и ставит host-бота. Повторный прогон идемпотентен (`changed=0`) — это и
@@ -73,4 +81,4 @@ make bot-build                     # release-бинарь для Ansible
 `vault.example.yml`, `make deploy`) и 1.5 (`vlooper` + `vlooper-egress`) реализованы
 локально; huefy и host-бот `aw_devops_bot` добавлены в стек локально. Нужны: push,
 релиз образов и live-прогон шагов 5–7 [docs/RUNBOOK.md](docs/RUNBOOK.md). Дальше —
-остальные боты, бэкапы и мониторинг по PLAN.md.
+прокси для телефона (PLAN 2.4/2.7), остальные боты, бэкапы и мониторинг.

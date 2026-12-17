@@ -15,13 +15,15 @@ huefy_version: "0.1.0"
 
 # Какие приложения (боты) разворачиваются сейчас. Владелец проверяет их по одному,
 # поэтому секреты и конфиги выключенных приложений в vault не требуются.
-# Допустимые значения: vlooper, huefy, smlq, notekeeper, tg_ws_proxy.
+# Допустимые значения: vlooper, huefy, smlq, notekeeper, tg_ws_proxy, xray.
 # aw_devops_bot — host-сервис и в этом списке не участвует.
 # vlooper и huefy обязательны: их сервисы всегда присутствуют в compose.yml.
-vpsqa_enabled_apps: ["vlooper", "huefy"]
+vpsqa_enabled_apps: ["vlooper", "huefy", "tg-ws-proxy", "xray"]
 
 tz: "Asia/Krasnoyarsk"
 tg_proxy_port: 9999
+# Внешний порт Xray (SPEC §11.1); внутри контейнера Reality слушает 443.
+xray_port: 443
 
 # Пути и лимиты из SPEC §6/§8 — одинаковы для любого хоста стека.
 vault_host_path: "/opt/vpsqa/vault"

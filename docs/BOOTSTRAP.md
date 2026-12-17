@@ -39,8 +39,8 @@ make deploy HOST=vpsqa
 | --- | --- |
 | `base` | `apt update`, базовые пакеты, `fail2ban` + `python3-systemd`, `TZ=Asia/Krasnoyarsk`, swap 4G (`/swapfile-extra` + fstab), `vm.swappiness=10`; sshd jail fail2ban |
 | `docker` | официальный apt-репозиторий Docker, `docker-ce`, compose/buildx-плагины, `/etc/docker/daemon.json` (логи `10m × 3`), проверка `hello-world` и `docker compose version`; изменения применяются до старта compose |
-| `ufw` | вход только 22/tcp и `tg_proxy_port` (9999), остальное deny |
-| `files` | каталоги `/opt/vpsqa/{configs/smlq,configs/vlooper,secrets,vault,backups}` с правами SPEC §6; проверка vault и DSN для активных приложений (`vpsqa_enabled_apps`); материализация `.env`, `configs/vlooper/env`, `squid.conf`. Конфиги/ключи smlq и notekeeper — только при включении этих приложений |
+| `ufw` | вход только 22/tcp, `tg_proxy_port` (9999) и `xray_port` (443), остальное deny |
+| `files` | каталоги `/opt/vpsqa/{configs/smlq,configs/vlooper,configs/xray,secrets,vault,backups}` с правами SPEC §6; проверка vault и DSN для активных приложений (`vpsqa_enabled_apps`); материализация `.env`, `configs/vlooper/env`, `squid.conf`. Конфиги/ключи smlq, notekeeper и xray (`configs/xray/config.json`) — только при включении этих приложений |
 | `cron` | пакет `cron`, сервис, `/etc/cron.d/vpsqa-backup` на 04:00 (до фазы 4.1 с guard на отсутствующий скрипт) |
 | `compose` | клон/обновление публичного `ai-warevo/vpsqa` в `/opt/vpsqa` по HTTPS (git module), затем `docker compose up -d --remove-orphans` |
 | `aw_devops_bot` | проверяет наличие prebuilt бинаря и заполненность секретов, копирует его в `/usr/local/bin/aw-devops-bot`, пишет `/etc/aw-devops-bot/config.json` (0600) и systemd unit, включает и перезапускает `aw_devops_bot`; rustc/cargo на VPS не ставит |
@@ -51,6 +51,10 @@ make deploy HOST=vpsqa
 
 ## Ещё не сделано (следующие шаги PLAN.md)
 
-- `DOCKER-USER` для публикуемого порта 9999 — шаг 2.4, вместе с `tg-ws-proxy`.
+- Включение `tg-ws-proxy` (шаг 2.4) и Xray/OneXray (шаг 2.7): сервисы в compose.yml,
+  `tg_ws_proxy`/`xray` в `vpsqa_enabled_apps`, секреты прокси, `vps_public_ip` и
+  `xray_reality_sni` в vault — [PROXY_TGWS.md](PROXY_TGWS.md),
+  [PROXY_FOREST.md](PROXY_FOREST.md). Клиентскую ссылку OneXray владелец получает
+  локально командой `make xray-link`.
 - `backup/backup.sh` и `/etc/cron.d` без guard-а — шаг 4.1.
 - Остальные сервисы и мониторинг — Фаза 2; live smoke `aw_devops_bot` — шаг 3.1.

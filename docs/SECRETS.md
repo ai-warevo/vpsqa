@@ -37,10 +37,17 @@
 - `aw_devops_bot_password` — пароль входа, не короче 16 символов. Хранится только в vault
   и root-only `/etc/aw-devops-bot/config.json`; в `.env` не попадает.
 
-Остальные ключи шаблона (smlq, notekeeper, tg-ws-proxy, `vault_deploy_key`,
+Остальные ключи шаблона (smlq, notekeeper, tg-ws-proxy, xray, `vault_deploy_key`,
 `smlq_db_dsn`) можно оставить `CHANGE_ME` до включения соответствующего приложения.
 Они не попадут в `.env`/конфиги, пока приложение выключено. `aw_devops_bot` ставится
 всегда, поэтому его два ключа нужны уже сейчас.
+
+Для телефона, при включении `tg_ws_proxy`/`xray`, нужны `vps_public_ip` и
+`tg_ws_proxy_secret` (32 hex), а для Xray — `xray_vless_uuid`,
+`xray_reality_private_key`, `xray_reality_public_key`, `xray_reality_short_id` и
+`xray_reality_sni` (домен без схемы/порта; критерии — SPEC §11.1). SNI в репозиторий не
+переносится. Клиентскую `vless://`-ссылку владелец получает локально: `make xray-link`
+(спрашивает пароль vault, читает только localhost, на хост не пишет).
 
 ## Создать / поправить
 
@@ -62,7 +69,7 @@ make vault-view    # посмотреть (спросит пароль vault)
   `files` проверяет это литерально. Используйте URL-безопасные пароли (например,
   `openssl rand -hex 32`), иначе символы вроде `@`, `/`, `#` придётся percent-кодировать
   в DSN.
-- Секреты vlooper (Telegram, оба GitHub-токена, ключи провайдеров DeepSeek/TokenPlan/Z.AI) — нужны сейчас. Токен huefy (`huefy_bot_token`) — отдельный бот, тоже нужен сейчас. Токен и пароль `aw_devops_bot` нужны сейчас: бот ставится всегда. Секреты smlq, notekeeper, `tg-ws-proxy` — при включении соответствующих приложений.
+- Секреты vlooper (Telegram, оба GitHub-токена, ключи провайдеров DeepSeek/TokenPlan/Z.AI) — нужны сейчас. Токен huefy (`huefy_bot_token`) — отдельный бот, тоже нужен сейчас. Токен и пароль `aw_devops_bot` нужны сейчас: бот ставится всегда. Секреты smlq, notekeeper, `tg-ws-proxy`, `xray` — при включении соответствующих приложений.
 - Приватный deploy-ключ:
   - `vault_deploy_key` — deploy key приватного vault-репозитория notekeeper; плейбук
     кладёт его в `/opt/vpsqa/secrets/vault_ed25519`. Нужен при включении notekeeper.
@@ -101,6 +108,7 @@ make secrets HOST=vpsqa ARGS=--ask-vault-pass   # только секреты/к
 | `/opt/vpsqa/configs/vlooper/env` | 0600 | root | compose `env_file` |
 | `/opt/vpsqa/configs/vlooper/providers.yaml` | 0644 | root | `vlooper` (read-only mount) |
 | `/opt/vpsqa/configs/vlooper/squid.conf` | 0644 | root | `vlooper-egress` |
+| `/opt/vpsqa/configs/xray/config.json` | 0640 | root:65532 | `xray` (только при включённом xray) |
 | `/opt/vpsqa/secrets/vault_ed25519` | 0600 | 10001:10001 | `notekeeper-mcp`, только при включённом notekeeper |
 | `/opt/vpsqa/secrets/deepseek_api_key` | 0600 | root | OpenCode probe (RUNBOOK шаг 8) |
 

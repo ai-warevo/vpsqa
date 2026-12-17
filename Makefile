@@ -35,7 +35,7 @@ endif
 endif
 
 .PHONY: help setup deps inventory syntax provision secrets vault-new vault-edit vault-view \
-	deploy up down ps logs pull backup restore check bot-build bot-check \
+	xray-link deploy up down ps logs pull backup restore check bot-build bot-check \
 	set-models $(MODEL_PROFILES)
 
 help:
@@ -44,6 +44,7 @@ help:
 	@echo "make provision HOST=vpsqa      алиас deploy"
 	@echo "make secrets HOST=vpsqa ARGS=--ask-vault-pass   перематериализовать секреты/конфиги"
 	@echo "make vault-new | vault-edit | vault-view        локальный vault.yml (вне git): создать/править/посмотреть"
+	@echo "make xray-link                 напечатать vless:// для OneXray из локального vault (спросит пароль vault)"
 	@echo "make up | down | ps | logs     локальный docker compose (ENV_FILE, ARGS для logs)"
 	@echo "make pull                      обновить образы compose"
 	@echo "make set-models <profile>      модели ($(MODEL_PROFILES)) + restart vlooper"
@@ -66,7 +67,7 @@ inventory:
 	@echo "ansible/inventory.ini -> vpsqa $(HOST)"
 
 syntax:
-	cd ansible && $(ANSIBLE) --syntax-check site.yml secrets.yml
+	cd ansible && $(ANSIBLE) --syntax-check site.yml secrets.yml xray-link.yml
 
 deploy: inventory
 	cd ansible && $(ANSIBLE) -i inventory.ini site.yml --ask-vault-pass $(ASK) $(ARGS)
@@ -134,3 +135,7 @@ vault-edit:
 
 vault-view:
 	cd ansible && $(VAULT) view group_vars/all/vault.yml
+
+xray-link:
+	@echo "vless:// — секрет: не публикуй вывод в чатах и логах." >&2
+	cd ansible && $(ANSIBLE) -i localhost, --ask-vault-pass xray-link.yml

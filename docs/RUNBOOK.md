@@ -97,10 +97,10 @@ EDITOR=nano make vault-edit    # ключи активных приложени�
 Отдельный deploy-ключ для клонирования `vpsqa` не нужен: репозиторий публичный, роль
 `compose` клонирует его по HTTPS. Deploy keys в организации `ai-warevo` отключены.
 
-Остальные секреты шаблона (smlq, notekeeper, `tg-ws-proxy`, `vault_deploy_key`,
+Остальные секреты шаблона (smlq, notekeeper, `tg-ws-proxy`, `xray`, `vault_deploy_key`,
 `smlq_db_dsn`) можно оставить `CHANGE_ME`: пока приложение выключено, роль `files` их не
 требует и не материализует. Как создать deploy-ключ для vault-репозитория и куда положить
-публичную часть — [SECRETS.md](SECRETS.md).
+публичную часть — [SECRETS.md](SECRETS.md). Порядок включения обоих прокси — шаг 10.
 
 Проверка (локально; вывод не вставляй в чат и PR):
 
@@ -169,8 +169,9 @@ make deploy HOST=vpsqa
 ```
 
 Команда спросит пароль vault. Что произойдёт: роль `base` (пакеты, fail2ban, swap),
-`docker` (Engine + daemon.json), `ufw` (22 + 9999), `files` (каталоги, секреты, `.env`,
-`configs/vlooper/env`, `configs/huefy/env`, `squid.conf`, модель huefy), `cron`
+`docker` (Engine + daemon.json), `ufw` (22 + 9999 + 443), `files` (каталоги, секреты,
+`.env`, `configs/vlooper/env`, `configs/huefy/env`, `squid.conf`, модель huefy; при
+включённом `xray` — `configs/xray/config.json`), `cron`
 (бэкап 04:00), `compose` (git-клон/обновление `/opt/vpsqa` и
 `docker compose up -d --remove-orphans`) и `aw_devops_bot` (бинарь, config, systemd unit).
 
@@ -208,7 +209,7 @@ systemctl is-active docker fail2ban cron aw_devops_bot
 ufw status | head -8
 stat -c "%a %U:%G %n" \
   /opt/vpsqa /opt/vpsqa/secrets /opt/vpsqa/configs/vlooper /opt/vpsqa/configs/huefy \
-  /opt/vpsqa/models/huefy /opt/vpsqa/backups /opt/vpsqa/vault \
+  /opt/vpsqa/configs/xray /opt/vpsqa/models/huefy /opt/vpsqa/backups /opt/vpsqa/vault \
   /etc/aw-devops-bot /etc/aw-devops-bot/config.json /usr/local/bin/aw-devops-bot \
   /opt/vpsqa/.env /opt/vpsqa/configs/vlooper/env /opt/vpsqa/configs/huefy/env \
   /opt/vpsqa/configs/vlooper/squid.conf /opt/vpsqa/models/huefy/huefy.q4_k_m.gguf
@@ -217,14 +218,14 @@ cat /etc/cron.d/vpsqa-backup'
 
 Ожидаемо: `postgres` healthy, `vlooper` healthy, `vlooper-egress` Up, `huefy-llama`
 healthy, `huefy-bot` Up; `/opt/vpsqa` — git-клон; сервисы `docker`, `fail2ban`, `cron`,
-`aw_devops_bot` активны; UFW разрешает только 22 и 9999; `vlooper` обслуживает
+`aw_devops_bot` активны; UFW разрешает только 22, 9999 и 443; `vlooper` обслуживает
 `:8090/health` и `:8090/metrics` внутри `vlooper_net`. `configs/vlooper/env` и
 `configs/huefy/env` — `0600`; `.env`, `squid.conf`, модель huefy на месте с режимами из
 [SECRETS.md](SECRETS.md). `/etc/aw-devops-bot` — `0700 root:root`,
 `/etc/aw-devops-bot/config.json` — `0600 root:root`, `/usr/local/bin/aw-devops-bot` —
 `0755 root:root`. Каталог `backups` и `.env` принадлежат uid `10001` (пользователи
-контейнеров по соглашению стека). `configs/smlq/config.json` и `secrets/vault_ed25519`
-сейчас отсутствуют — их приложения ещё не включены.
+контейнеров по соглашению стека). `configs/smlq/config.json`, `secrets/vault_ed25519` и
+`configs/xray/config.json` сейчас отсутствуют — их приложения ещё не включены.
 
 Проверка vlooper и egress (read-only; ответы без секретов):
 
@@ -320,6 +321,40 @@ ssh vpsqa 'curl -fsSL https://raw.githubusercontent.com/ai-vibeqodez/vlooper/spi
   запуска нужны опубликованные образы `ghcr.io/ai-warevo/vlooper:2.0.13` и
   `ghcr.io/ai-warevo/huefy-bot:0.1.0`; модель huefy скачивается ролью `files` при деплое.
 - Дальше — live 1.4/1.5, затем остальные приложения, бэкапы и мониторинг по PLAN.md.
+
+## Шаг 10. Прокси для телефона (после PLAN 2.4/2.7)
+
+Прокси выключены, пока `vpsqa_enabled_apps` не содержит `tg_ws_proxy`/`xray`. Владелец
+на control-машине:
+
+```bash
+openssl rand -hex 16        # tg_ws_proxy_secret
+docker run --rm ghcr.io/xtls/xray-core@sha256:9812e382e229e9ed63fd179bf1a4e3fe244c12ff3ae4fd8128745d79c87575ab uuid
+docker run --rm ghcr.io/xtls/xray-core@sha256:9812e382e229e9ed63fd179bf1a4e3fe244c12ff3ae4fd8128745d79c87575ab x25519
+openssl rand -hex 8         # xray_reality_short_id
+```
+
+В `make vault-edit` внести (в чат не вставлять): `tg_ws_proxy_secret`, `vps_public_ip`,
+`xray_vless_uuid`, `xray_reality_private_key`, `xray_reality_public_key` (публичный ключ
+из вывода `x25519`), `xray_reality_short_id`, `xray_reality_sni`. SNI — домен без схемы/порта,
+выбранный по критериям SPEC §11.1 (TLS 1.3 + H2 + X25519MLKEM768, без редиректа,
+желательно не общий CDN). Перед включением проверить, что провайдер пропускает
+443/tcp и порт свободен, а SNI проходит критерии.
+
+После включения сервисов (`PLAN 2.4/2.7`) и деплоя:
+
+```bash
+make xray-link                                  # пароль vault; ссылка — секрет
+ssh vpsqa 'cd /opt/vpsqa && docker compose ps xray tg-ws-proxy'
+ssh vpsqa 'cd /opt/vpsqa && docker compose port xray 443 && docker compose port tg-ws-proxy 1443'
+ssh vpsqa 'cd /opt/vpsqa && docker compose run --rm --no-deps xray run -test -c /usr/local/etc/xray/config.json'
+```
+
+Ожидаемо: оба Up; порты `0.0.0.0:443` и `0.0.0.0:9999`; `xray run -test` без ошибок.
+Ссылку `make xray-link` импортировать в OneXray (App Store, iOS 16+) и включить
+системный VPN; в Chrome `ifconfig.me` показывает IPv4 VPS. Telegram — по ссылке из
+[PROXY_TGWS.md](PROXY_TGWS.md) (публичный IPv4, 9999, секрет с `dd`). При включённом
+OneXray MTProto-прокси в Telegram лучше не включать.
 
 ## Если что-то упало
 

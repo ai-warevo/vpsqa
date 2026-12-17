@@ -1,6 +1,7 @@
 ---
-# Только SSH и порт tg-ws-proxy (SPEC §3). Docker публикует порты в обход ufw;
-# DOCKER-USER для 9999 появится на шаге 2.4 вместе с сервисом.
+# Только SSH и два публичных прокси (SPEC §3). Docker публикует порты в обход ufw,
+# поэтому allow для 9999 и 443 декларативный: порты открыты всем, защита — секреты
+# tg-ws-proxy и REALITY из vault.
 - name: Install ufw
   ansible.builtin.apt:
     name: ufw
@@ -16,6 +17,12 @@
   community.general.ufw:
     rule: allow
     port: "{{ tg_proxy_port }}"
+    proto: tcp
+
+- name: Allow xray
+  community.general.ufw:
+    rule: allow
+    port: "{{ xray_port }}"
     proto: tcp
 
 - name: Deny incoming by default

@@ -28,7 +28,8 @@ expected=(
   VAULT_GIT_SYNC_INTERVAL_SEC
   TG_PROXY_PORT
   TG_WS_PROXY_SECRET
-  TG_PROXY_PUBLIC_IP
+  VPS_PUBLIC_IP
+  XRAY_PORT
 )
 
 mapfile -t expected < <(printf '%s\n' "${expected[@]}" | LC_ALL=C sort)

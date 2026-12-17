@@ -30,3 +30,10 @@
     chdir: /opt/vpsqa
   changed_when: true
   when: "'compose' in ansible_play_role_names"
+
+- name: Restart xray
+  ansible.builtin.command:
+    cmd: docker compose restart xray
+    chdir: /opt/vpsqa
+  changed_when: true
+  when: "'compose' in ansible_play_role_names"

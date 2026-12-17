@@ -6,7 +6,7 @@
 # Плейбук files материализует из этих ключей /opt/vpsqa/.env,
 # /opt/vpsqa/configs/vlooper/env, /opt/vpsqa/configs/huefy/env,
 # /opt/vpsqa/secrets/deepseek_api_key и (когда приложение включено в
-# vpsqa_enabled_apps) конфиги/ключи smlq и notekeeper. Роль aw_devops_bot
+# vpsqa_enabled_apps) конфиги/ключи smlq, notekeeper и xray. Роль aw_devops_bot
 # отдельно пишет /etc/aw-devops-bot/config.json.
 # Заполнять нужно общие ключи, ключи активных приложений и aw_devops_bot; остальные
 # можно оставить CHANGE_ME. Сейчас в vpsqa_enabled_apps vlooper и huefy.
@@ -57,9 +57,36 @@ vault_deploy_key: "CHANGE_ME"
 aw_devops_bot_token: "CHANGE_ME"
 aw_devops_bot_password: "CHANGE_ME"
 
+# Прокси для телефона (SPEC §11, §11.1).
+# Публичный IPv4 VPS нужен при включении любого из прокси.
+vps_public_ip: "CHANGE_ME"
 # tg-ws-proxy. Нужно, только когда tg_ws_proxy есть в vpsqa_enabled_apps.
+# openssl rand -hex 16
 tg_ws_proxy_secret: "CHANGE_ME"
-tg_proxy_public_ip: "CHANGE_ME"
+
+# Xray-core (VLESS + REALITY + Vision) для OneXray. Нужно, только когда xray
+# есть в vpsqa_enabled_apps.
+# UUID и пара X25519 генерируются тем же закреплённым образом Xray:
+#   docker run --rm ghcr.io/xtls/xray-core:26.11.9@sha256:9812e382e229e9ed63fd179bf1a4e3fe244c12ff3ae4fd8128745d79c87575ab uuid
+#   docker run --rm ghcr.io/xtls/xray-core:26.11.9@sha256:9812e382e229e9ed63fd179bf1a4e3fe244c12ff3ae4fd8128745d79c87575ab x25519
+# В выводе x25519 приватный ключ идёт в xray_reality_private_key, публичный — в
+# xray_reality_public_key (подпись поля зависит от версии Xray).
+# shortId: openssl rand -hex 8 (чётное число hex, 2..16 символов).
+# SNI/dest — выбранный владельцем домен без схемы и порта. Критерии: TLS 1.3 +
+# H2 + X25519MLKEM768, без редиректа, желательно не общий CDN. Значение не коммитить.
+
+# docker run --rm ghcr.io/xtls/xray-core@sha256:9812e382e229e9ed63fd179bf1a4e3fe244c12ff3ae4fd8128745d79c87575ab uuid
+xray_vless_uuid: "CHANGE_ME"
+
+# docker run --rm ghcr.io/xtls/xray-core@sha256:9812e382e229e9ed63fd179bf1a4e3fe244c12ff3ae4fd8128745d79c87575ab x25519
+xray_reality_private_key: "CHANGE_ME"
+xray_reality_public_key: "CHANGE_ME"
+
+# openssl rand -hex 8
+xray_reality_short_id: "CHANGE_ME"
+
+# url: www.domain.zone
+xray_reality_sni: "CHANGE_ME"
 
 # vlooper: отдельный Telegram-бот, GitHub-токены и ключ DeepSeek (SPEC §8).
 # Нужно сейчас: vlooper есть в vpsqa_enabled_apps (первый проверяемый бот).
