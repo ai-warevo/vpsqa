@@ -1,7 +1,7 @@
 ---
 # Только SSH и два публичных прокси (SPEC §3). Docker публикует порты в обход ufw,
 # поэтому allow для 9999 и 443 декларативный: порты открыты всем, защита — секреты
-# tg_ws_proxy и REALITY из vault.
+# tg-ws-proxy и REALITY из vault.
 - name: Install ufw
   ansible.builtin.apt:
     name: ufw
@@ -13,7 +13,7 @@
     port: "22"
     proto: tcp
 
-- name: Allow tg_ws_proxy
+- name: Allow tg-ws-proxy
   community.general.ufw:
     rule: allow
     port: "{{ tg_proxy_port }}"

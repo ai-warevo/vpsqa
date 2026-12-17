@@ -1,6 +1,6 @@
-# PROXY_TGWS.md — MTProto-прокси для Telegram (tg_ws_proxy)
+# PROXY_TGWS.md — MTProto-прокси для Telegram (tg-ws-proxy)
 
-Единственное место, где зафиксированы клиент, запуск и нюансы tg_ws_proxy. Прогоняет
+Единственное место, где зафиксированы клиент, запуск и нюансы tg-ws-proxy. Прогоняет
 через VPS только трафик самого Telegram (MTProto встроен в клиент Telegram);
 общесистемный прокси телефона — [PROXY_FOREST.md](PROXY_FOREST.md) (OneXray), выход в
 сеть с рабочей машины — [PROXY_NOSOK.md](PROXY_NOSOK.md), серверный контракт —
@@ -8,7 +8,7 @@
 
 ## Текущее
 
-- Сервис: **tg_ws_proxy** — https://github.com/Flowseal/tg_ws_proxy (MIT): принимает
+- Сервис: **tg-ws-proxy** — https://github.com/Flowseal/tg-ws-proxy (MIT): принимает
   MTProto от клиента, к Telegram DC ходит по WebSocket (TLS).
 - Клиент: приложение Telegram (iPhone/Android/Desktop) — MTProto-прокси встроен, ссылка
   `tg://proxy?...` открывается в один тап; отдельный клиент ставить не нужно.
@@ -26,29 +26,29 @@
 | Сеть `tgws_net` (пока без консьюмеров) | [compose.yml](../compose.yml) |
 | UFW allow 9999/tcp | [ufw роль](../ansible/roles/ufw/tasks/main.yml) |
 | `tg_proxy_port: 9999` | [vars.yml](../ansible/group_vars/all/vars.yml) |
-| Ключи `tg_ws_proxy_secret`, `vps_public_ip` (CHANGE_ME) | [vault.example.yml](../ansible/group_vars/all/vault.example.yml) |
-| Ассерты ключей при включённом `tg_ws_proxy` (секрет — 32 hex) | [роль files](../ansible/roles/files/tasks/main.yml) |
-| Гейтинг `TG_WS_PROXY_SECRET`/`VPS_PUBLIC_IP` в `.env` | [env.j2](../ansible/roles/files/templates/env.j2) |
+| Ключи `tg-ws-proxy_secret`, `vps_public_ip` (CHANGE_ME) | [vault.example.yml](../ansible/group_vars/all/vault.example.yml) |
+| Ассерты ключей при включённом `tg-ws-proxy` (секрет — 32 hex) | [роль files](../ansible/roles/files/tasks/main.yml) |
+| Гейтинг `tg-ws-proxy_SECRET`/`VPS_PUBLIC_IP` в `.env` | [env.j2](../ansible/roles/files/templates/env.j2) |
 | Ключи в контракте `.env` | [.env.example](../.env.example) + [check-env-example.sh](../scripts/check-env-example.sh) |
 
-Не хватает для запуска: сервис `tg_ws_proxy` в compose.yml (блок ниже), `tg_ws_proxy` в
+Не хватает для запуска: сервис `tg-ws-proxy` в compose.yml (блок ниже), `tg-ws-proxy` в
 `vpsqa_enabled_apps`, два значения в vault (вносит владелец). Xray/OneXray — отдельный
 прокси и отдельный сервис, см. [PROXY_FOREST.md](PROXY_FOREST.md).
 
 ## Как включить
 
 1. Владелец генерирует секрет на control-машине: `openssl rand -hex 16` (32 hex).
-2. Владелец: `make vault-edit` → вписать `tg_ws_proxy_secret` (шаг 1) и
+2. Владелец: `make vault-edit` → вписать `tg-ws-proxy_secret` (шаг 1) и
    `vps_public_ip` (IPv4 сервера; тот же ключ нужен Xray/OneXray).
-3. Агент добавляет сервис в compose.yml (блок ниже) и `tg_ws_proxy` в
+3. Агент добавляет сервис в compose.yml (блок ниже) и `tg-ws-proxy` в
    `vpsqa_enabled_apps`; владелец пушит в `origin/main` — хост обновляет код из origin.
 4. Владелец: `make deploy HOST=vpsqa` — соберёт образ из пина, материализует `.env` и
    поднимет сервис (UFW-правило уже есть).
 5. Проверка:
 
    ```bash
-   ssh vpsqa 'cd /opt/vpsqa && docker compose ps tg_ws_proxy && docker compose port tg_ws_proxy 1443'
-   ssh vpsqa 'cd /opt/vpsqa && docker compose logs tg_ws_proxy 2>&1 | grep "tg://proxy"'
+   ssh vpsqa 'cd /opt/vpsqa && docker compose ps tg-ws-proxy && docker compose port tg-ws-proxy 1443'
+   ssh vpsqa 'cd /opt/vpsqa && docker compose logs tg-ws-proxy 2>&1 | grep "tg://proxy"'
    ```
 
    Ожидаемо: контейнер Up, порт `0.0.0.0:9999→1443`, в логах строка `tg://proxy?...`
@@ -57,13 +57,13 @@
 Блок сервиса (PLAN 2.4, SPEC §4):
 
 ```yaml
-  tg_ws_proxy:
-    build: https://github.com/Flowseal/tg_ws_proxy.git#22e3bb111c68856f873bd1514be59afadc07e605
+  tg-ws-proxy:
+    build: https://github.com/Flowseal/tg-ws-proxy.git#22e3bb111c68856f873bd1514be59afadc07e605
     restart: unless-stopped
     ports:
       - "${TG_PROXY_PORT:-9999}:1443"
     environment:
-      TG_WS_PROXY_SECRET: ${TG_WS_PROXY_SECRET:?TG_WS_PROXY_SECRET is required}
+      tg-ws-proxy_SECRET: ${tg-ws-proxy_SECRET:?tg-ws-proxy_SECRET is required}
     networks:
       - tgws_net
     read_only: true
@@ -76,7 +76,7 @@
     mem_limit: 256m
 ```
 
-`TG_WS_PROXY_HOST/PORT/DC_IPS` не задаются: дефолты образа совпадают с контрактом
+`tg-ws-proxy_HOST/PORT/DC_IPS` не задаются: дефолты образа совпадают с контрактом
 (`0.0.0.0`, `1443`, `2:149.154.167.220 4:149.154.167.220`). Если на live-прогоне
 выяснится, что приложению нужна запись в ФС, снять `read_only` + `tmpfs` — единственная
 правка. Пустой секрет недопустим: апстрим тогда генерирует random на каждый старт и
@@ -105,7 +105,7 @@ tg://proxy?server=<IPv4>&port=9999&secret=dd…
 
 Если в это время включён VPN OneXray, Telegram уже идёт через Xray; MTProto-прокси в
 Telegram лучше выключить, чтобы не было двойного пути. Xray — общесистемный прокси,
-tg_ws_proxy — только Telegram.
+tg-ws-proxy — только Telegram.
 
 ## Нюансы
 
@@ -116,9 +116,9 @@ tg_ws_proxy — только Telegram.
   (OneXray). Друг другу не мешают.
 - Изоляция: сервис живёт только в `tgws_net`, остальной стек до него не достаёт (SPEC §2).
 - Обновление апстрима: новый SHA в compose.yml, затем на хосте
-  `docker compose build tg_ws_proxy && docker compose up -d tg_ws_proxy` — `up -d` сам
+  `docker compose build tg-ws-proxy && docker compose up -d tg-ws-proxy` — `up -d` сам
   уже собранный образ не пересобирает.
-- Если MTProto начнут прижимать: у апстрима есть `TG_WS_PROXY_FAKE_TLS_DOMAIN`
+- Если MTProto начнут прижимать: у апстрима есть `tg-ws-proxy_FAKE_TLS_DOMAIN`
   (fakeTLS-маскировка под TLS) и режимы CF-worker/CF-proxy; запасной путь для Telegram —
   OneXray из [PROXY_FOREST.md](PROXY_FOREST.md).
 - Метрик нет (YAGNI, SPEC §11); HTTP-health нет — готовность по логам (`tg://proxy`) и

@@ -1,7 +1,7 @@
 # vpsqa stack. Infra: postgres; apps: vlooper + vlooper-egress, huefy-bot + huefy-llama.
-# smlq_sfw, notekeeper and tg_ws_proxy are added later. aw_devops_bot is a host systemd
+# smlq_sfw, notekeeper and tg-ws-proxy are added later. aw_devops_bot is a host systemd
 # service, not a compose service. Networks and service contracts: SPEC §2, §4. No
-# published ports: the only future published port is tg_ws_proxy 9999/tcp (SPEC §3).
+# published ports: the only future published port is tg-ws-proxy 9999/tcp (SPEC §3).
 name: vpsqa
 
 services:

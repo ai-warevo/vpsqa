@@ -10,7 +10,7 @@
 - Провайдер, железо и альтернативы — [docs/HOSTING.md](docs/HOSTING.md).
 - Выход в сеть через сервер (SOCKS5 + Chrome) — [docs/PROXY_NOSOK.md](docs/PROXY_NOSOK.md).
 - Общесистемный прокси для телефона (OneXray, VLESS/REALITY) — [docs/PROXY_FOREST.md](docs/PROXY_FOREST.md).
-- MTProto-прокси для Telegram на телефоне (tg_ws_proxy) — [docs/PROXY_TGWS.md](docs/PROXY_TGWS.md).
+- MTProto-прокси для Telegram на телефоне (tg-ws-proxy) — [docs/PROXY_TGWS.md](docs/PROXY_TGWS.md).
 - Секреты (ansible-vault) — [docs/SECRETS.md](docs/SECRETS.md).
 
 ## Хост
@@ -34,7 +34,7 @@ vault. Для деплоя нужны опубликованные образы 
 `on_wfd__release`, пакеты public). Модель huefy скачивается на хост при деплое из
 закреплённой ревизии HF; в репозиторий и образ она не входит.
 
-`tg_ws_proxy` и `xray` (OneXray) подготовлены в роли/документации, но пока не добавлены в
+`tg-ws-proxy` и `xray` (OneXray) подготовлены в роли/документации, но пока не добавлены в
 compose и выключены в `vpsqa_enabled_apps`: включение — шаги 2.4 и 2.7 [PLAN.md](PLAN.md),
 порядок — [docs/RUNBOOK.md](docs/RUNBOOK.md). Клиентскую ссылку OneXray владелец получает
 локально: `make xray-link` (читает vault, на хост не пишет).

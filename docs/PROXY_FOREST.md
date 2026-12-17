@@ -71,11 +71,11 @@ shortId): не вставлять в чаты, логи и PR. Для запус
 
 ## Взаимодействие с Telegram-прокси
 
-`xray`/OneXray и `tg_ws_proxy` независимы: первый — общесистемный, второй —
+`xray`/OneXray и `tg-ws-proxy` независимы: первый — общесистемный, второй —
 только MTProto для Telegram. Если VPN OneXray включён, Telegram уже идёт через
 Xray; MTProto-прокси в настройках Telegram в этот момент лучше выключить, иначе
 будет двойной путь. Наоборот, при выключенном OneXray Telegram можно пустить через
-`tg_ws_proxy` по [PROXY_TGWS.md](PROXY_TGWS.md).
+`tg-ws-proxy` по [PROXY_TGWS.md](PROXY_TGWS.md).
 
 ## Ротация и отладка
 
