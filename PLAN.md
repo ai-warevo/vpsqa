@@ -84,7 +84,7 @@
   *Проверка:* оба healthy; `curl :8080/health` и `curl :8080/metrics` внутри сети — 200; `curl :4242/health` — 200; в vault-репо появляется коммит синка (или `notekeeper_git_sync_total` в метриках); бот отвечает в Telegram вручную.
 - [ ] **2.4. tg-ws-proxy.**
   *Файлы:* `compose.yml` + сервис `tg-ws-proxy` (`build: https://github.com/Flowseal/tg-ws-proxy.git#22e3bb111c68856f873bd1514be59afadc07e605`, сеть `tgws_net`, `ports: "${TG_PROXY_PORT:-9999}:1443"`, env из `.env`, `read_only` + tmpfs, `cap_drop: ALL`, `no-new-privileges`, лимит 256M), `vpsqa_enabled_apps` + `tg-ws-proxy` — SPEC §11.
-  *Зависит от:* 1.4 (секрет `tg-ws-proxy_secret` и `vps_public_ip` в vault, UFW-правило).
+  *Зависит от:* 1.4 (секрет `tg_ws_proxy_secret` и `vps_public_ip` в vault, UFW-правило).
   *Проверка:* `docker compose logs tg-ws-proxy | grep tg://proxy` — ссылка содержит **пинованный** секрет; `docker compose port tg-ws-proxy 1443` = `0.0.0.0:9999`; телефон подключается по `tg://proxy?server=<vps_public_ip>&port=9999&secret=dd<секрет>` (ручная проверка); после рестарта контейнера ссылка не меняется; стек при этом не имеет доступа к прокси-контейнеру (`tgws_net` изолирован).
 - [ ] **2.5. Мониторинг.**
   *Файлы:* `observability/prometheus.yml` (4 цели: `smlq_sfw:9090`, `notekeeper-bot:8080`, `notekeeper-mcp:4242`, `node-exporter:9100`), `compose.yml` + `prometheus` (15d, маунт конфига, сеть `vpsqa_net`) и `node-exporter` (host-маунты RO) — SPEC §4.

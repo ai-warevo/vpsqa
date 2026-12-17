@@ -27,7 +27,7 @@ expected=(
   VAULT_SSH_KEY_PATH
   VAULT_GIT_SYNC_INTERVAL_SEC
   TG_PROXY_PORT
-  tg-ws-proxy_SECRET
+  tg_ws_proxy_secret
   VPS_PUBLIC_IP
   XRAY_PORT
 )

@@ -26,9 +26,9 @@
 | Сеть `tgws_net` (пока без консьюмеров) | [compose.yml](../compose.yml) |
 | UFW allow 9999/tcp | [ufw роль](../ansible/roles/ufw/tasks/main.yml) |
 | `tg_proxy_port: 9999` | [vars.yml](../ansible/group_vars/all/vars.yml) |
-| Ключи `tg-ws-proxy_secret`, `vps_public_ip` (CHANGE_ME) | [vault.example.yml](../ansible/group_vars/all/vault.example.yml) |
+| Ключи `tg_ws_proxy_secret`, `vps_public_ip` (CHANGE_ME) | [vault.example.yml](../ansible/group_vars/all/vault.example.yml) |
 | Ассерты ключей при включённом `tg-ws-proxy` (секрет — 32 hex) | [роль files](../ansible/roles/files/tasks/main.yml) |
-| Гейтинг `tg-ws-proxy_SECRET`/`VPS_PUBLIC_IP` в `.env` | [env.j2](../ansible/roles/files/templates/env.j2) |
+| Гейтинг `tg_ws_proxy_secret`/`VPS_PUBLIC_IP` в `.env` | [env.j2](../ansible/roles/files/templates/env.j2) |
 | Ключи в контракте `.env` | [.env.example](../.env.example) + [check-env-example.sh](../scripts/check-env-example.sh) |
 
 Не хватает для запуска: сервис `tg-ws-proxy` в compose.yml (блок ниже), `tg-ws-proxy` в
@@ -38,7 +38,7 @@
 ## Как включить
 
 1. Владелец генерирует секрет на control-машине: `openssl rand -hex 16` (32 hex).
-2. Владелец: `make vault-edit` → вписать `tg-ws-proxy_secret` (шаг 1) и
+2. Владелец: `make vault-edit` → вписать `tg_ws_proxy_secret` (шаг 1) и
    `vps_public_ip` (IPv4 сервера; тот же ключ нужен Xray/OneXray).
 3. Агент добавляет сервис в compose.yml (блок ниже) и `tg-ws-proxy` в
    `vpsqa_enabled_apps`; владелец пушит в `origin/main` — хост обновляет код из origin.
@@ -63,7 +63,7 @@
     ports:
       - "${TG_PROXY_PORT:-9999}:1443"
     environment:
-      tg-ws-proxy_SECRET: ${tg-ws-proxy_SECRET:?tg-ws-proxy_SECRET is required}
+      tg_ws_proxy_secret: ${tg_ws_proxy_secret:?tg_ws_proxy_secret is required}
     networks:
       - tgws_net
     read_only: true

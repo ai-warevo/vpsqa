@@ -94,7 +94,7 @@ UFW-правила для 22/9999/443 — декларативны: Docker пу�
 | `smlq_sfw` | `ghcr.io/ai-warevo/smlq_sfw:${SMLQ_VERSION}` (образ публичный) | vpsqa_net | `smlq_data:/var/lib/smlq` (TDLib-сессия); `configs/smlq/config.json:/app/config.json:ro` | `TZ=Asia/Krasnoyarsk` | из образа (`tg_health_authorized 1` + `tg_health_connected 1`) | postgres(healthy) |
 | `notekeeper-mcp` | `ghcr.io/ai-warevo/notekeeper-mcp:${NOTEKEEPER_VERSION}` (public после N1) | vpsqa_net | `${VAULT_HOST_PATH}:/vault` (RW); deploy key RO `/vault-ssh/id_ed25519` | `DB_DSN`, `AI_EMBED_*`, `VAULT_ROOT=/vault`, `GIT_SSH_COMMAND` | `:4242/health` | postgres(healthy) |
 | `notekeeper-bot` | `ghcr.io/ai-warevo/notekeeper-bot:${NOTEKEEPER_VERSION}` | vpsqa_net | — | `TG_BOT_TOKEN`, `TG_ALLOWED_USER_IDS`, `DB_DSN`, `MCP_URL`, `AI_LLM_*` (N8: один порт, `TG_METRICS_PORT` удалён) | `:8080/health` + `:8080/metrics` | postgres(healthy), mcp(started) |
-| `tg-ws-proxy` | `build: https://github.com/Flowseal/tg-ws-proxy.git#22e3bb111c68856f873bd1514be59afadc07e605` | **tgws_net** | — | `tg-ws-proxy_HOST=0.0.0.0`, `tg-ws-proxy_PORT=1443`, `tg-ws-proxy_SECRET` (обязателен — иначе random при каждом старте), `tg-ws-proxy_DC_IPS` (дефолт) | по логам (`tg://proxy`) | — |
+| `tg-ws-proxy` | `build: https://github.com/Flowseal/tg-ws-proxy.git#22e3bb111c68856f873bd1514be59afadc07e605` | **tgws_net** | — | `tg-ws-proxy_HOST=0.0.0.0`, `tg-ws-proxy_PORT=1443`, `tg_ws_proxy_secret` (обязателен — иначе random при каждом старте), `tg-ws-proxy_DC_IPS` (дефолт) | по логам (`tg://proxy`) | — |
 | `xray` | `ghcr.io/xtls/xray-core@sha256:9812e382e229e9ed63fd179bf1a4e3fe244c12ff3ae4fd8128745d79c87575ab` (v26.11.9) | **xray_net** | `configs/xray/config.json:/usr/local/etc/xray/config.json:ro` | — (конфиг `config.json`) | — (нет healthcheck) | — |
 | `vlooper` | `ghcr.io/ai-warevo/vlooper:${VLOOPER_VERSION}` (public после V1) | **vlooper_net** (второй сетью у postgres/prometheus) | `vlooper_data:/data`; `vlooper_conan:/opt/conan2`; `vlooper_ccache:/opt/ccache`; `configs/vlooper/env` через `env_file` | `DB_DSN`, `VLOOPER_*` из `configs/vlooper/env`, `CONAN_HOME=/opt/conan2`, `CCACHE_DIR=/opt/ccache`, `TZ` | `:8090/health` + `:8090/metrics` | postgres(healthy) |
 | `vlooper-egress` | `ubuntu/squid` (digest, пин при генерации) | vlooper_net + **egress_net** | `configs/vlooper/squid.conf:ro` | `--foreground` | `squid -k check` | — |
@@ -175,7 +175,7 @@ Docker API не использует. Обновление стека остаё
 | Версии (не секреты) | `SMLQ_VERSION`, `NOTEKEEPER_VERSION`, `VLOOPER_VERSION`, `HUEFY_VERSION` (голые semver-теги; откат = правка пина в `vars.yml`/`.env` владельцем, автоматического деплоя нет) | пины |
 | Инфра-секреты | `TZ=Asia/Krasnoyarsk`, `POSTGRES_PASSWORD`, `SMLQ_DB_PASSWORD`, `NOTEKEEPER_DB_PASSWORD`, `VPSQA_DB_PASSWORD`, `VLOOPER_DB_PASSWORD` | секреты |
 | notekeeper | `TG_BOT_TOKEN`, `TG_ALLOWED_USER_IDS` (плейсхолдер), `AI_LLM_URL`, `AI_API_KEY`, `AI_LLM_MODEL`, `AI_EMBED_URL`, `AI_EMBED_API_KEY`, `AI_EMBED_MODEL`, `VAULT_HOST_PATH=/opt/vpsqa/vault`, `VAULT_REPO_URL`, `VAULT_SSH_KEY_PATH=/opt/vpsqa/secrets/vault_ed25519`, `VAULT_GIT_SYNC_INTERVAL_SEC=300` | секреты + адреса |
-| Прокси для телефона | `TG_PROXY_PORT=9999`, `tg-ws-proxy_SECRET` (значение из vault, пинуется — иначе random при каждом старте), `VPS_PUBLIC_IP` (публичный IPv4 для ссылок обоих прокси), `XRAY_PORT=443` (внешний порт Xray; внутри Reality слушает 443) | секрет + адреса/порты |
+| Прокси для телефона | `TG_PROXY_PORT=9999`, `tg_ws_proxy_secret` (значение из vault, пинуется — иначе random при каждом старте), `VPS_PUBLIC_IP` (публичный IPv4 для ссылок обоих прокси), `XRAY_PORT=443` (внешний порт Xray; внутри Reality слушает 443) | секрет + адреса/порты |
 
 Клиентская `vless://`-ссылка для OneXray на хосте не хранится: владелец получает её локально
 через `make xray-link` (читает localhost + vault, печатает в терминал). Серверный
@@ -193,7 +193,7 @@ Docker API не использует. Обновление стека остаё
 - Без пароля `vault.yml` не читается; `git grep` по репо не находит ни одного значения из списка ключей.
 - `.env.example` и `vault.example.yml` содержат плейсхолдеры (`<...>` / `CHANGE_ME`), никогда — рабочие значения.
 - Репозиторий `vpsqa` — **public** (планируется): поэтому в нём нет и шифртекста секретов.
-- Значения **не** генерируются на хосте: `tg-ws-proxy_SECRET`, `vps_public_ip`, `xray_vless_uuid`, `xray_reality_private_key`, `xray_reality_public_key`, `xray_reality_short_id`, `xray_reality_sni`, пароли БД и токены приходят из vault, чтобы пересоздание машины было детерминированным. `xray_reality_sni` — домен без схемы/порта; в репозитории хранится только факт наличия ключа и критерии, реального домена нет.
+- Значения **не** генерируются на хосте: `tg_ws_proxy_secret`, `vps_public_ip`, `xray_vless_uuid`, `xray_reality_private_key`, `xray_reality_public_key`, `xray_reality_short_id`, `xray_reality_sni`, пароли БД и токены приходят из vault, чтобы пересоздание машины было детерминированным. `xray_reality_sni` — домен без схемы/порта; в репозитории хранится только факт наличия ключа и критерии, реального домена нет.
 
 **Согласованность пароля БД**: `SMLQ_DB_PASSWORD` живёт в `.env` (нужен `01-roles.sh` и compose) **и** в `storage.dsn` внутри `config.json`; `VLOOPER_DB_PASSWORD` — в `.env` и в `DB_DSN` внутри `configs/vlooper/env`; плейбук фейл-фаст при расхождении (проверка вместо генерации). Ротация — оба места.
 
@@ -263,7 +263,7 @@ HTTP-health, подтверждения и белый список команд 
 - Готового образа нет (build.yml собирает только бинарники релизов; GHCR 401) → **сборка из исходников, пин commit-sha**: `build: https://github.com/Flowseal/tg-ws-proxy.git#22e3bb111c68856f873bd1514be59afadc07e605`.
 - Dockerfile: `python:3.12-slim`, non-root `app`, tini, `EXPOSE 1443`, конфиг только через env; готовность — по логам (`tg://proxy`).
 - Конфиг — env: `tg-ws-proxy_HOST/PORT/SECRET/DC_IPS/CF_WORKER/NO_SECURE/FAKE_TLS_DOMAIN`.
-- **Пустой `tg-ws-proxy_SECRET` → random при каждом старте** → секрет из vault пинуется в `.env` плейбуком (иначе ссылка протухает после рестарта). Секрет — ровно 32 hex; лог печатает `tg://proxy` с контейнерным IP/1443 и секретом с префиксом `dd`; телефонная ссылка подставляет публичный IPv4 и 9999.
+- **Пустой `tg_ws_proxy_secret` → random при каждом старте** → секрет из vault пинуется в `.env` плейбуком (иначе ссылка протухает после рестарта). Секрет — ровно 32 hex; лог печатает `tg://proxy` с контейнерным IP/1443 и секретом с префиксом `dd`; телефонная ссылка подставляет публичный IPv4 и 9999.
 - Роль: **только телефон** (Q1); сеть `tgws_net`; порт публикации 9999 (Q3); метрики не снимаем (YAGNI). UFW allow декларативен (Docker публикует в обход), защита — секрет.
 
 **Путь расширения «пока напрямую»**:

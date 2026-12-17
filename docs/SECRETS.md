@@ -43,7 +43,7 @@
 всегда, поэтому его два ключа нужны уже сейчас.
 
 Для телефона, при включении `tg-ws-proxy`/`xray`, нужны `vps_public_ip` и
-`tg-ws-proxy_secret` (32 hex), а для Xray — `xray_vless_uuid`,
+`tg_ws_proxy_secret` (32 hex), а для Xray — `xray_vless_uuid`,
 `xray_reality_private_key`, `xray_reality_public_key`, `xray_reality_short_id` и
 `xray_reality_sni` (домен без схемы/порта; критерии — SPEC §11.1). SNI в репозиторий не
 переносится. Клиентскую `vless://`-ссылку владелец получает локально: `make xray-link`

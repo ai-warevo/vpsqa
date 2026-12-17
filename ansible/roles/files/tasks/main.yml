@@ -111,7 +111,7 @@
     fail_msg: "{{ item }} не заполнен в ansible-vault (make vault-edit)"
     quiet: true
   loop:
-    - tg-ws-proxy_secret
+    - tg_ws_proxy_secret
   when: "'tg-ws-proxy' in vpsqa_enabled_apps"
 
 - name: Xray vault variables are filled in
@@ -208,8 +208,8 @@
 - name: tg-ws-proxy secret has the expected format
   ansible.builtin.assert:
     that:
-      - tg-ws-proxy_secret is match('^[0-9a-fA-F]{32}$')
-    fail_msg: "tg-ws-proxy_secret должен быть 32 hex-символами (openssl rand -hex 16)"
+      - tg_ws_proxy_secret is match('^[0-9a-fA-F]{32}$')
+    fail_msg: "tg_ws_proxy_secret должен быть 32 hex-символами (openssl rand -hex 16)"
     quiet: true
   when: "'tg-ws-proxy' in vpsqa_enabled_apps"
 

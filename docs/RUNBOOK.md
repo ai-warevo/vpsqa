@@ -328,13 +328,13 @@ ssh vpsqa 'curl -fsSL https://raw.githubusercontent.com/ai-vibeqodez/vlooper/spi
 на control-машине:
 
 ```bash
-openssl rand -hex 16        # tg-ws-proxy_secret
+openssl rand -hex 16        # tg_ws_proxy_secret
 docker run --rm ghcr.io/xtls/xray-core@sha256:9812e382e229e9ed63fd179bf1a4e3fe244c12ff3ae4fd8128745d79c87575ab uuid
 docker run --rm ghcr.io/xtls/xray-core@sha256:9812e382e229e9ed63fd179bf1a4e3fe244c12ff3ae4fd8128745d79c87575ab x25519
 openssl rand -hex 8         # xray_reality_short_id
 ```
 
-В `make vault-edit` внести (в чат не вставлять): `tg-ws-proxy_secret`, `vps_public_ip`,
+В `make vault-edit` внести (в чат не вставлять): `tg_ws_proxy_secret`, `vps_public_ip`,
 `xray_vless_uuid`, `xray_reality_private_key`, `xray_reality_public_key` (публичный ключ
 из вывода `x25519`), `xray_reality_short_id`, `xray_reality_sni`. SNI — домен без схемы/порта,
 выбранный по критериям SPEC §11.1 (TLS 1.3 + H2 + X25519MLKEM768, без редиректа,
