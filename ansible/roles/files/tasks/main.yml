@@ -9,10 +9,10 @@
     that:
       - vpsqa_enabled_apps is sequence
       - vpsqa_enabled_apps is not string
-      - "(vpsqa_enabled_apps | difference(['vlooper', 'huefy', 'smlq', 'notekeeper', 'tg-ws-proxy', 'xray'])) | length == 0"
+      - "(vpsqa_enabled_apps | difference(['vlooper', 'huefy', 'smlq', 'notekeeper', 'tg_ws_proxy', 'xray'])) | length == 0"
       - "'vlooper' in vpsqa_enabled_apps"
       - "'huefy' in vpsqa_enabled_apps"
-    fail_msg: "vpsqa_enabled_apps: допустимы vlooper/huefy/smlq/notekeeper/tg-ws-proxy/xray; vlooper и huefy обязательны"
+    fail_msg: "vpsqa_enabled_apps: допустимы vlooper/huefy/smlq/notekeeper/tg_ws_proxy/xray; vlooper и huefy обязательны"
     quiet: true
 
 - name: Common and database vault variables are filled in
@@ -102,7 +102,7 @@
     - vault_deploy_key
   when: "'notekeeper' in vpsqa_enabled_apps"
 
-- name: tg-ws-proxy vault variables are filled in
+- name: tg_ws_proxy vault variables are filled in
   ansible.builtin.assert:
     that:
       - lookup('vars', item, default='__MISSING__') != '__MISSING__'
@@ -112,7 +112,7 @@
     quiet: true
   loop:
     - tg_ws_proxy_secret
-  when: "'tg-ws-proxy' in vpsqa_enabled_apps"
+  when: "'tg_ws_proxy' in vpsqa_enabled_apps"
 
 - name: Xray vault variables are filled in
   ansible.builtin.assert:
@@ -140,7 +140,7 @@
     quiet: true
   loop:
     - vps_public_ip
-  when: "'tg-ws-proxy' in vpsqa_enabled_apps or 'xray' in vpsqa_enabled_apps"
+  when: "'tg_ws_proxy' in vpsqa_enabled_apps or 'xray' in vpsqa_enabled_apps"
 
 - name: Telegram owner ids are a non-empty integer list
   ansible.builtin.assert:
@@ -203,15 +203,15 @@
       - vps_public_ip is match('^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$')
     fail_msg: "vps_public_ip должен быть IPv4-адресом VPS"
     quiet: true
-  when: "'tg-ws-proxy' in vpsqa_enabled_apps or 'xray' in vpsqa_enabled_apps"
+  when: "'tg_ws_proxy' in vpsqa_enabled_apps or 'xray' in vpsqa_enabled_apps"
 
-- name: tg-ws-proxy secret has the expected format
+- name: tg_ws_proxy secret has the expected format
   ansible.builtin.assert:
     that:
       - tg_ws_proxy_secret is match('^[0-9a-fA-F]{32}$')
     fail_msg: "tg_ws_proxy_secret должен быть 32 hex-символами (openssl rand -hex 16)"
     quiet: true
-  when: "'tg-ws-proxy' in vpsqa_enabled_apps"
+  when: "'tg_ws_proxy' in vpsqa_enabled_apps"
 
 - name: Xray values have the expected format
   ansible.builtin.assert:

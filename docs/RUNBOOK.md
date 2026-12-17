@@ -97,7 +97,7 @@ EDITOR=nano make vault-edit    # ключи активных приложени�
 Отдельный deploy-ключ для клонирования `vpsqa` не нужен: репозиторий публичный, роль
 `compose` клонирует его по HTTPS. Deploy keys в организации `ai-warevo` отключены.
 
-Остальные секреты шаблона (smlq, notekeeper, `tg-ws-proxy`, `xray`, `vault_deploy_key`,
+Остальные секреты шаблона (smlq, notekeeper, `tg_ws_proxy`, `xray`, `vault_deploy_key`,
 `smlq_db_dsn`) можно оставить `CHANGE_ME`: пока приложение выключено, роль `files` их не
 требует и не материализует. Как создать deploy-ключ для vault-репозитория и куда положить
 публичную часть — [SECRETS.md](SECRETS.md). Порядок включения обоих прокси — шаг 10.
@@ -324,7 +324,7 @@ ssh vpsqa 'curl -fsSL https://raw.githubusercontent.com/ai-vibeqodez/vlooper/spi
 
 ## Шаг 10. Прокси для телефона (после PLAN 2.4/2.7)
 
-Прокси выключены, пока `vpsqa_enabled_apps` не содержит `tg-ws-proxy`/`xray`. Владелец
+Прокси выключены, пока `vpsqa_enabled_apps` не содержит `tg_ws_proxy`/`xray`. Владелец
 на control-машине:
 
 ```bash
@@ -345,8 +345,8 @@ openssl rand -hex 8         # xray_reality_short_id
 
 ```bash
 make xray-link                                  # пароль vault; ссылка — секрет
-ssh vpsqa 'cd /opt/vpsqa && docker compose ps xray tg-ws-proxy'
-ssh vpsqa 'cd /opt/vpsqa && docker compose port xray 443 && docker compose port tg-ws-proxy 1443'
+ssh vpsqa 'cd /opt/vpsqa && docker compose ps xray tg_ws_proxy'
+ssh vpsqa 'cd /opt/vpsqa && docker compose port xray 443 && docker compose port tg_ws_proxy 1443'
 ssh vpsqa 'cd /opt/vpsqa && docker compose run --rm --no-deps xray run -test -c /usr/local/etc/xray/config.json'
 ```
 

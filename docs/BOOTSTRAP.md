@@ -51,8 +51,8 @@ make deploy HOST=vpsqa
 
 ## Ещё не сделано (следующие шаги PLAN.md)
 
-- Включение `tg-ws-proxy` (шаг 2.4) и Xray/OneXray (шаг 2.7): сервисы в compose.yml,
-  `tg-ws-proxy`/`xray` в `vpsqa_enabled_apps`, секреты прокси, `vps_public_ip` и
+- Включение `tg_ws_proxy` (шаг 2.4) и Xray/OneXray (шаг 2.7): сервисы в compose.yml,
+  `tg_ws_proxy`/`xray` в `vpsqa_enabled_apps`, секреты прокси, `vps_public_ip` и
   `xray_reality_sni` в vault — [PROXY_TGWS.md](PROXY_TGWS.md),
   [PROXY_FOREST.md](PROXY_FOREST.md). Клиентскую ссылку OneXray владелец получает
   локально командой `make xray-link`.
