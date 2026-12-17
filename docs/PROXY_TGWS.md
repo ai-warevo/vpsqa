@@ -9,7 +9,8 @@
 ## Текущее
 
 - Сервис: **tg_ws_proxy** — https://github.com/Flowseal/tg-ws-proxy (MIT): принимает
-  MTProto от клиента, к Telegram DC ходит по WebSocket (TLS).
+  MTProto от клиента, к Telegram DC 2/4 ходит по WebSocket (TLS); для остальных DC —
+  TCP/CF fallback.
 - Клиент: приложение Telegram (iPhone/Android/Desktop) — MTProto-прокси встроен, ссылка
   `tg://proxy?...` открывается в один тап; отдельный клиент ставить не нужно.
 - Апстрим, проверено 2026-12-17: head `22e3bb111c68856f873bd1514be59afadc07e605`
@@ -94,6 +95,19 @@ tg_ws_proxy — только Telegram.
   секрет MTProto и REALITY-аутентификация. Правило UFW в репо — декларация.
 - Vault-ключ называется `tg_ws_proxy_secret`, в `.env`/контейнер он передаётся как
   `TG_WS_PROXY_SECRET`: апстрим читает только это имя.
+- `bad handshake (wrong secret or proto)` означает, что до 9999 дошло TCP-соединение, но
+  handshake не сошёлся. Это может быть и посторонний сканер: сверьте исходный IP в свежем
+  логе с публичным IP телефона (VPN выключен). В Telegram должны быть публичный IPv4 и
+  порт 9999 (не контейнерный IP/1443), тип **MTProto**, secret `dd` + 32 hex из текущей
+  startup-ссылки. В логе `Secret:` — те же 32 hex без `dd`; значения не публиковать.
+- Апстрим по умолчанию ускоряет только DC2/DC4: `TG_WS_PROXY_DC_IPS` в образе —
+  `2:149.154.167.220 4:149.154.167.220`; остальные DC идут через fallback и не
+  ускоряются. Это ограничение апстрима ([FAQ](https://github.com/Flowseal/tg-ws-proxy/issues/389)),
+  не ошибка стека.
+- 120 мс в Telegram — это сквозной RTT через прокси (телефон→VPS→DC), а не ping до VPS;
+  сравнивать нужно с Telegram через OneXray. Долгие подключения при нормальном ping
+  ищите в `stats:` (`tcp_fb`, `cf`) и в строках `WS pool unavailable -> fallback`;
+  CF-fallback у апстрима включён по умолчанию.
 - Прогоняет только трафик Telegram; общесистемный прокси телефона — [PROXY_FOREST.md](PROXY_FOREST.md)
   (OneXray). Друг другу не мешают.
 - Изоляция: сервис живёт только в `tgws_net`, остальной стек до него не достаёт (SPEC §2).
