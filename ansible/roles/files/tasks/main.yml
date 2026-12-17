@@ -102,7 +102,7 @@
     - vault_deploy_key
   when: "'notekeeper' in vpsqa_enabled_apps"
 
-- name: Tg-ws-proxy vault variables are filled in
+- name: tg_ws_proxy vault variables are filled in
   ansible.builtin.assert:
     that:
       - lookup('vars', item, default='__MISSING__') != '__MISSING__'
@@ -205,7 +205,7 @@
     quiet: true
   when: "'tg_ws_proxy' in vpsqa_enabled_apps or 'xray' in vpsqa_enabled_apps"
 
-- name: Tg-ws-proxy secret has the expected format
+- name: tg_ws_proxy secret has the expected format
   ansible.builtin.assert:
     that:
       - tg_ws_proxy_secret is match('^[0-9a-fA-F]{32}$')

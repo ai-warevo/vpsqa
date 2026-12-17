@@ -60,7 +60,7 @@ aw_devops_bot_password: "CHANGE_ME"
 # Прокси для телефона (SPEC §11, §11.1).
 # Публичный IPv4 VPS нужен при включении любого из прокси.
 vps_public_ip: "CHANGE_ME"
-# tg-ws-proxy. Нужно, только когда tg_ws_proxy есть в vpsqa_enabled_apps.
+# tg_ws_proxy. Нужно, только когда tg_ws_proxy есть в vpsqa_enabled_apps.
 # openssl rand -hex 16
 tg_ws_proxy_secret: "CHANGE_ME"
 

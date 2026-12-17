@@ -37,7 +37,7 @@
 - `aw_devops_bot_password` — пароль входа, не короче 16 символов. Хранится только в vault
   и root-only `/etc/aw-devops-bot/config.json`; в `.env` не попадает.
 
-Остальные ключи шаблона (smlq, notekeeper, tg-ws-proxy, xray, `vault_deploy_key`,
+Остальные ключи шаблона (smlq, notekeeper, tg_ws_proxy, xray, `vault_deploy_key`,
 `smlq_db_dsn`) можно оставить `CHANGE_ME` до включения соответствующего приложения.
 Они не попадут в `.env`/конфиги, пока приложение выключено. `aw_devops_bot` ставится
 всегда, поэтому его два ключа нужны уже сейчас.
@@ -69,7 +69,7 @@ make vault-view    # посмотреть (спросит пароль vault)
   `files` проверяет это литерально. Используйте URL-безопасные пароли (например,
   `openssl rand -hex 32`), иначе символы вроде `@`, `/`, `#` придётся percent-кодировать
   в DSN.
-- Секреты vlooper (Telegram, оба GitHub-токена, ключи провайдеров DeepSeek/TokenPlan/Z.AI) — нужны сейчас. Токен huefy (`huefy_bot_token`) — отдельный бот, тоже нужен сейчас. Токен и пароль `aw_devops_bot` нужны сейчас: бот ставится всегда. Секреты smlq, notekeeper, `tg-ws-proxy`, `xray` — при включении соответствующих приложений.
+- Секреты vlooper (Telegram, оба GitHub-токена, ключи провайдеров DeepSeek/TokenPlan/Z.AI) — нужны сейчас. Токен huefy (`huefy_bot_token`) — отдельный бот, тоже нужен сейчас. Токен и пароль `aw_devops_bot` нужны сейчас: бот ставится всегда. Секреты smlq, notekeeper, `tg_ws_proxy`, `xray` — при включении соответствующих приложений.
 - Приватный deploy-ключ:
   - `vault_deploy_key` — deploy key приватного vault-репозитория notekeeper; плейбук
     кладёт его в `/opt/vpsqa/secrets/vault_ed25519`. Нужен при включении notekeeper.
