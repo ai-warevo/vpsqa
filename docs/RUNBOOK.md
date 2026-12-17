@@ -250,6 +250,15 @@ docker volume rm vpsqa_vlooper_conan
 docker compose --env-file .env up -d
 ```
 
+Компиляторный кэш ccache живёт в `vpsqa_vlooper_ccache` → `/opt/ccache`; образ задаёт
+`CCACHE_DIR`, CMake launcher'ы и `/etc/ccache.conf` (20 GiB, LRU, сжатие). Каждый
+task-workspace получает свой `CCACHE_BASEDIR`, поэтому одинаковые объекты
+переиспользуются между разными задачами, хотя пути workspace'ов различаются. Volume
+переживает рестарты и обновления образа; сброс — как у Conan: остановить stack, удалить
+`vpsqa_vlooper_ccache`, поднять снова.
+
+Проверить статистику можно через `docker compose --env-file .env exec -T vlooper ccache -s`.
+
 Проверка huefy (read-only; без секретов):
 
 ```bash

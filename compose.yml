@@ -44,6 +44,7 @@ services:
     volumes:
       - vlooper_data:/data
       - vlooper_conan:/opt/conan2
+      - vlooper_ccache:/opt/ccache
       - ./configs/vlooper/providers.yaml:/etc/vlooper/providers.yaml:ro
     networks:
       - vlooper_net
@@ -158,6 +159,7 @@ volumes:
   pg_data:
   vlooper_data:
   vlooper_conan:
+  vlooper_ccache:
 
 networks:
   vpsqa_net:
